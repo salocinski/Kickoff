@@ -16,6 +16,7 @@ interface PlayerState {
  */
 export class MatchTracker {
   private lastPlayer = new Map<string, PlayerState>() // MatchGuid -> dernière ligne du joueur
+  private playlists = new Map<string, number>() // MatchGuid -> PlaylistId
 
   constructor(
     private playerName: string,
@@ -44,6 +45,8 @@ export class MatchTracker {
         (p) => p.Name?.toLowerCase() === this.playerName.trim().toLowerCase()
       )
       if (me) this.lastPlayer.set(guid, me)
+      const pid = (data.Game as { PlaylistId?: unknown } | undefined)?.PlaylistId
+      if (typeof pid === 'number') this.playlists.set(guid, pid)
     } else if (msg.Event === 'MatchEnded') {
       const me = this.lastPlayer.get(guid)
       const winner = data.WinnerTeamNum
@@ -56,12 +59,15 @@ export class MatchTracker {
           goals: me.Goals ?? 0,
           assists: me.Assists ?? 0,
           shots: me.Shots ?? 0,
-          saves: me.Saves ?? 0
+          saves: me.Saves ?? 0,
+          playlist: this.playlists.get(guid) ?? 0
         })
       }
       this.lastPlayer.delete(guid)
+      this.playlists.delete(guid)
     } else if (msg.Event === 'MatchDestroyed') {
       this.lastPlayer.delete(guid)
+      this.playlists.delete(guid)
     }
   }
 }
