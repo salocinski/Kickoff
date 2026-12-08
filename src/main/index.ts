@@ -7,7 +7,7 @@ import type { Session } from '../core/types'
 import type { AppState } from '../shared'
 import { load, save, type Data } from './store'
 
-const STATS_URL = 'ws://localhost:49123' // API Stats officielle de Rocket League
+const STATS_URL = 'ws://localhost:49124' // API Stats officielle de Rocket League : WebPort (49123 = TCP brut)
 let data: Data
 let current: Session | null = null
 let connected = false
