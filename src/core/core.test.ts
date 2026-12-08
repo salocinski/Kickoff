@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest'
+import { computeStats } from './stats'
+import { MatchTracker } from './tracker'
+import type { MatchRecord } from './types'
+
+const rec = (o: Partial<MatchRecord>): MatchRecord => ({
+  id: 'x', endedAt: 0, won: true, score: 0, goals: 0, assists: 0, shots: 0, saves: 0, ...o
+})
+
+describe('computeStats', () => {
+  it('vide : tout à 0 sans NaN', () => {
+    expect(computeStats([])).toEqual({
+      matches: 0, wins: 0, losses: 0, winRate: 0, avgGoals: 0, avgAssists: 0, avgShots: 0, avgScore: 0
+    })
+  })
+  it('calcule ratio et moyennes', () => {
+    const s = computeStats([
+      rec({ won: true, goals: 2, assists: 1, shots: 4, score: 400 }),
+      rec({ won: false, goals: 0, assists: 1, shots: 2, score: 200 }),
+      rec({ won: true, goals: 1, assists: 0, shots: 3, score: 300 })
+    ])
+    expect(s.wins).toBe(2)
+    expect(s.losses).toBe(1)
+    expect(s.winRate).toBeCloseTo(2 / 3)
+    expect(s.avgGoals).toBeCloseTo(1)
+    expect(s.avgAssists).toBeCloseTo(2 / 3)
+    expect(s.avgShots).toBeCloseTo(3)
+    expect(s.avgScore).toBeCloseTo(300)
+  })
+})
+
+const update = (guid: string, players: object[]) =>
+  JSON.stringify({ Event: 'UpdateState', Data: { MatchGuid: guid, Players: players } })
+const ended = (guid: string, winner: number, asString = false) => {
+  const d = { MatchGuid: guid, WinnerTeamNum: winner }
+  return JSON.stringify({ Event: 'MatchEnded', Data: asString ? JSON.stringify(d) : d })
+}
+
+describe('MatchTracker', () => {
+  const me = { Name: 'Moi', TeamNum: 0, Score: 350, Goals: 2, Assists: 1, Shots: 5, Saves: 1 }
+  const other = { Name: 'Autre', TeamNum: 1, Score: 100, Goals: 0, Assists: 0, Shots: 1, Saves: 0 }
+
+  it('enregistre une victoire avec la dernière ligne du joueur (pseudo insensible à la casse)', () => {
+    const out: MatchRecord[] = []
+    const t = new MatchTracker('moi', (m) => out.push(m), () => 42)
+    t.handle(update('g1', [{ ...me, Goals: 1 }, other]))
+    t.handle(update('g1', [me, other]))
+    t.handle(ended('g1', 0))
+    expect(out).toEqual([{ id: 'g1', endedAt: 42, won: true, score: 350, goals: 2, assists: 1, shots: 5, saves: 1 }])
+  })
+  it('défaite si l’autre équipe gagne ; Data en chaîne JSON acceptée', () => {
+    const out: MatchRecord[] = []
+    const t = new MatchTracker('Moi', (m) => out.push(m))
+    t.handle(update('g2', [me, other]))
+    t.handle(ended('g2', 1, true))
+    expect(out[0].won).toBe(false)
+  })
+  it('ignore match abandonné, joueur absent et JSON invalide', () => {
+    const out: MatchRecord[] = []
+    const t = new MatchTracker('Moi', (m) => out.push(m))
+    t.handle('pas du json')
+    t.handle(update('g3', [me]))
+    t.handle(JSON.stringify({ Event: 'MatchDestroyed', Data: { MatchGuid: 'g3' } }))
+    t.handle(ended('g3', 0))
+    t.handle(update('g4', [other]))
+    t.handle(ended('g4', 1))
+    expect(out).toEqual([])
+  })
+})
