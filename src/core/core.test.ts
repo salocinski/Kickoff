@@ -19,7 +19,7 @@ describe('computeStatsByMode', () => {
 describe('computeStats', () => {
   it('vide : tout à 0 sans NaN', () => {
     expect(computeStats([])).toEqual({
-      matches: 0, wins: 0, losses: 0, winRate: 0, avgGoals: 0, avgAssists: 0, avgShots: 0, avgScore: 0
+      matches: 0, wins: 0, losses: 0, winRate: 0, avgGoals: 0, avgAssists: 0, avgShots: 0, avgSaves: 0, shotAccuracy: 0, avgScore: 0
     })
   })
   it('calcule ratio et moyennes', () => {
@@ -35,6 +35,13 @@ describe('computeStats', () => {
     expect(s.avgAssists).toBeCloseTo(2 / 3)
     expect(s.avgShots).toBeCloseTo(3)
     expect(s.avgScore).toBeCloseTo(300)
+    expect(s.avgSaves).toBeCloseTo(0)
+    expect(s.shotAccuracy).toBeCloseTo(3 / 9) // 3 buts sur 9 tirs, pas la moyenne des ratios
+  })
+  it('arrêts moyens ; précision 0 sans tir', () => {
+    const s = computeStats([rec({ saves: 3, shots: 0, goals: 0 }), rec({ saves: 1, shots: 0, goals: 0 })])
+    expect(s.avgSaves).toBe(2)
+    expect(s.shotAccuracy).toBe(0)
   })
 })
 
