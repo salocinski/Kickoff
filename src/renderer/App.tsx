@@ -57,8 +57,12 @@ function ModeDetail({ name, s }: { name: string; s: Stats }) {
 }
 
 // shortcut: pas de score par équipe dans MatchRecord, le bilan montre le résultat V/D ; ajouter le score si on l'enregistre.
+// Auto : le bilan suit chaque match. Sans Auto : il est figé jusqu'à « Recalculer ».
 function Bilan({ matches }: { matches: MatchRecord[] }) {
-  const last = matches[matches.length - 1]
+  const [auto, setAuto] = useState(true)
+  const [frozen, setFrozen] = useState(matches)
+  const shown = auto ? matches : frozen
+  const last = shown[shown.length - 1]
   return (
     <aside className="glass">
       <h3>Bilan de fin de match</h3>
@@ -69,7 +73,7 @@ function Bilan({ matches }: { matches: MatchRecord[] }) {
           <div className={last.won ? 'result win' : 'result loss'}>{last.won ? 'VICTOIRE' : 'DÉFAITE'}</div>
           <p className="center muted">{playlistName(last.playlist)}</p>
           <div className="dots">
-            {matches.slice(-12).map((m) => (
+            {shown.slice(-12).map((m) => (
               <i key={m.id} className={m.won ? 'v' : 'd'}>{m.won ? 'V' : 'D'}</i>
             ))}
           </div>
@@ -79,9 +83,8 @@ function Bilan({ matches }: { matches: MatchRecord[] }) {
         </>
       )}
       <div className="pills">
-        {/* shortcut: Auto fixe, Recalculer inactif en attendant KIC-9 */}
-        <span className="pill on">Auto</span>
-        <button className="pill" disabled title="Bientôt (KIC-9)">↻ Recalculer</button>
+        <button className={auto ? 'pill on' : 'pill'} onClick={() => { setAuto(!auto); setFrozen(matches) }}>Auto</button>
+        <button className="pill" disabled={auto || frozen.length === matches.length} onClick={() => setFrozen(matches)}>↻ Recalculer</button>
       </div>
     </aside>
   )
