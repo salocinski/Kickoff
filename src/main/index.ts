@@ -4,10 +4,10 @@ import { randomUUID } from 'node:crypto'
 import { computeStats, computeStatsByMode } from '../core/stats'
 import { MatchTracker } from '../core/tracker'
 import { addSeason, closeSeason, parseDay, removeSeason, reopenSeason } from '../core/seasons'
-import { addProfile, removeProfile, renameProfile, selectProfile, withSession } from '../core/profiles'
+import { addProfile, compactSeason, removeProfile, renameProfile, selectProfile, withSession } from '../core/profiles'
 import type { Session } from '../core/types'
 import type { AppState } from '../shared'
-import { load, save, type Data } from './store'
+import { backup, load, save, type Data } from './store'
 import { configureGame, findGameDir, gameStatus, type GameStatus } from './gameConfig'
 
 const STATS_URL = 'ws://localhost:49124' // API Stats officielle de Rocket League : WebPort (49123 = TCP brut)
@@ -36,7 +36,8 @@ function state(): AppState {
     currentStats: computeStats(current?.matches ?? []),
     currentByMode: computeStatsByMode(current?.matches ?? []),
     history: [...past].reverse(),
-    totalStats: computeStats(all.flatMap((s) => s.matches))
+    archive: active()?.archive ?? {},
+    totalStats: computeStats(all.flatMap((s) => s.matches), Object.values(active()?.archive ?? {}).flat())
   }
 }
 const push = () => win?.webContents.send('state', state())
@@ -117,7 +118,17 @@ app.whenReady().then(() => {
     return true
   }
   ipcMain.handle('season:add', (_e, name: unknown, day: unknown) => applySeasons(addSeason(data.seasons, String(name), parseDay(String(day)) ?? NaN, randomUUID())))
-  ipcMain.handle('season:close', (_e, id: unknown) => applySeasons(closeSeason(data.seasons, String(id), Date.now())))
+  // Clôture = compactage irréversible (moyennes seulement) : refusée pendant une session, sauvegarde du fichier avant
+  ipcMain.handle('season:close', (_e, id: unknown) => {
+    if (current) return false
+    const seasons = closeSeason(data.seasons, String(id), Date.now())
+    if (!seasons) return false
+    backup()
+    data = compactSeason({ ...data, seasons }, String(id))
+    save(data)
+    push()
+    return true
+  })
   ipcMain.handle('season:reopen', (_e, id: unknown) => applySeasons(reopenSeason(data.seasons, String(id))))
   ipcMain.handle('season:remove', (_e, id: unknown) => applySeasons(removeSeason(data.seasons, String(id))))
   ipcMain.handle('session:start', startSession)
