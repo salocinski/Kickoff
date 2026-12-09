@@ -12,7 +12,7 @@ const initials = (n: string) => (n.trim().slice(0, 2) || '?').toUpperCase()
 
 const pct = (x: number) => Math.round(x * 100) + ' %'
 const f1 = (x: number) => x.toFixed(1)
-type View = 'session' | 'history' | 'total' | 'seasons' | 'teams'
+type View = 'session' | 'progress' | 'seasons' | 'teams'
 
 function Cells({ items }: { items: [string, string][] }) {
   return (
@@ -265,6 +265,86 @@ function GroupExplorer({ st }: { st: AppState }) {
   )
 }
 
+/** Dernier mode saisi pour le MMR et son résumé de session. */
+function rankOf(s: Session) {
+  const last = s.mmr?.[s.mmr.length - 1]
+  const x = last ? mmrSummary(s.mmr).find((m) => m.mode === last.mode) : undefined
+  return x ? { x, r: rankInfo(x.mode, x.last) } : null
+}
+
+/** Cartouche de rang : icône, MMR, variation, derniers résultats et bouton ↻ (mise à jour du MMR). */
+function RankCartouche({ s, matches, onRefresh }: { s: Session; matches: MatchRecord[]; onRefresh: () => void }) {
+  const rk = rankOf(s)
+  return (
+    <div className="card cartouche">
+      <div className="t">
+        {rk && <img src={rankIcon(rk.r.icon)} alt={rk.r.rank} />}
+        <div>
+          {rk ? <div className="mmr">{rk.x.last} <i className={rk.x.delta >= 0 ? 'up' : 'down'}>{rk.x.delta >= 0 ? '▲ +' : '▼ '}{rk.x.delta}</i></div> : <div className="mmr">MMR ?</div>}
+          <small>{rk ? rk.r.label + ' · ' + rk.x.mode : 'Saisissez votre MMR'}</small>
+        </div>
+      </div>
+      <div className="dots">{matches.slice(-6).map((m) => <i key={m.id} className={m.won ? 'v' : 'd'}>{m.won ? 'V' : 'D'}</i>)}</div>
+      <button className="rf" title="Mettre à jour le MMR" aria-label="Mettre à jour le MMR" onClick={onRefresh}>↻</button>
+    </div>
+  )
+}
+
+/** Session solo : cartouche de rang, info session, cartes (dernier match, prochain palier, saison), derniers matchs, puis l'explorateur par mode. */
+function SoloSession({ st, s }: { st: AppState; s: Session }) {
+  const [mmrOpen, setMmrOpen] = useState(false)
+  const stats = computeStats(s.matches)
+  const rk = rankOf(s)
+  const season = currentSeason(st.seasons, Date.now())
+  const sm = season ? computeStats(inSeason([...pastMatches(st), ...s.matches], st.seasons, season.id)) : null
+  return (
+    <>
+      <div className="hud">
+        <RankCartouche s={s} matches={s.matches} onRefresh={() => setMmrOpen(!mmrOpen)} />
+        <div className="card">
+          <div className="mmr">{pct(stats.winRate)} <i className="up">{stats.wins} V / {stats.losses} D</i></div>
+          <small>{s.playlist ? playlistName(s.playlist) : 'Tous les modes'} · {stats.matches} matchs</small>
+          <Cells items={perMatch(stats).slice(0, 3)} />
+        </div>
+      </div>
+      {mmrOpen && <RankPanel s={s} />}
+      <div className="cards">
+        <Bilan matches={s.matches} />
+        <section className="card">
+          <small>Prochain palier</small>
+          {rk?.r.nextDivision ? <div className="big">+{rk.r.nextDivision.points} → {rk.r.nextDivision.label}</div> : <div className="big">{rk ? 'Rang maximal atteint' : '—'}</div>}
+          {rk?.r.nextRank && <div className="line"><span>{rk.r.nextRank.label}</span><b>+{rk.r.nextRank.points}</b></div>}
+          {!rk && <small>Saisissez votre MMR avec ↻</small>}
+        </section>
+        <section className="card">
+          <small>{season ? season.name : 'Saison'}</small>
+          {sm ? (
+            <>
+              <div className="big">{sm.matches} matchs · {pct(sm.winRate)}</div>
+              <div className="line"><span>Victoires</span><b>{sm.wins} V / {sm.losses} D</b></div>
+              <div className="line"><span>Précision de tir</span><b>{pct(sm.shotAccuracy)}</b></div>
+            </>
+          ) : <div className="big">Aucune saison</div>}
+        </section>
+      </div>
+      {s.matches.length > 0 && (
+        <section className="card list">
+          <small>Derniers matchs de la session</small>
+          {s.matches.slice(-5).reverse().map((m) => (
+            <div className="line" key={m.id}>
+              <b className={m.won ? 'w' : 'x'}>{m.won ? 'V' : 'D'}</b>
+              <span>{playlistName(m.playlist)}</span>
+              <span className="muted">{m.goals} buts · {m.assists} passes · {m.saves} arrêts</span>
+              <span className="muted">{new Date(m.endedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+            </div>
+          ))}
+        </section>
+      )}
+      <Explorer session={s.matches} past={pastMatches(st)} seasons={st.seasons} archive={st.archive} />
+    </>
+  )
+}
+
 function SessionView({ st }: { st: AppState }) {
   const k = window.kickoff
   if (!st.current) {
@@ -293,8 +373,14 @@ function SessionView({ st }: { st: AppState }) {
         <h2>Session en cours <span>· {st.playerName}{st.current.playlist ? ' · ' + playlistName(st.current.playlist) : ''}</span></h2>
         <button className="btn" onClick={() => k.stopSession()}>Arrêter</button>
       </header>
-      {st.current.group ? <GroupExplorer st={st} /> : <Explorer session={st.current.matches} past={pastMatches(st)} seasons={st.seasons} archive={st.archive} side={<Bilan matches={st.current.matches} />} />}
-      <RankPanel s={st.current} />
+      {st.current.group ? (
+        <>
+          <GroupExplorer st={st} />
+          <RankPanel s={st.current} />
+        </>
+      ) : (
+        <SoloSession st={st} s={st.current} />
+      )}
     </>
   )
 }
@@ -487,10 +573,25 @@ function TotalView({ st }: { st: AppState }) {
   )
 }
 
+/** Progression : Historique et Cumul (la courbe d'évolution du rang arrive avec la carte suivante). */
+function ProgressView({ st }: { st: AppState }) {
+  const [tab, setTab] = useState<'history' | 'total'>('history')
+  return (
+    <>
+      <div className="sub">
+        <button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>Historique</button>
+        <button className={tab === 'total' ? 'on' : ''} onClick={() => setTab('total')}>Cumul</button>
+      </div>
+      {tab === 'history' ? <HistoryView st={st} /> : <TotalView st={st} />}
+    </>
+  )
+}
+
 export function App() {
   const [st, setSt] = useState<AppState | null>(null)
   const [view, setView] = useState<View>('session')
   const [editing, setEditing] = useState<'add' | 'rename' | null>(null)
+  const [panel, setPanel] = useState(false) // panneau de gestion des profils
   useEffect(() => {
     window.kickoff.getState().then(setSt)
     window.kickoff.onState(setSt)
@@ -498,67 +599,57 @@ export function App() {
   if (!st) return null
   const k = window.kickoff
   const locked = !!st.current // profils figés pendant une session
-  const nav: [View, string][] = [['session', 'Session'], ['history', 'Historique'], ['total', 'Cumul'], ['seasons', 'Saisons'], ['teams', 'Équipes']]
+  const nav: [View, string, string][] = [['session', '◉', 'Session'], ['progress', '📈', 'Progression'], ['teams', '👥', 'Équipes'], ['seasons', '🗓', 'Saisons']]
 
   return (
     <div className="app">
       <div className="drag" />
-      <nav className="side">
-        <div className="logo">KICK<b>OFF</b></div>
-        <div className="sec">Profils</div>
-        <div className="bubbles">
-          {st.profiles.map((p, i) => (
-            <button
-              key={p.id}
-              className={p.id === st.activeProfileId ? 'bubble on' : 'bubble'}
-              style={{ background: COLORS[i % COLORS.length] }}
-              disabled={locked && p.id !== st.activeProfileId}
-              title={locked ? 'Arrêtez la session pour changer de profil' : p.name}
-              onClick={() => k.selectProfile(p.id)}
-            >
-              {initials(p.name)}
-            </button>
-          ))}
-          <button className="bubble add" disabled={locked} title="Nouveau profil" onClick={() => setEditing(editing === 'add' ? null : 'add')}>+</button>
-        </div>
-        {editing && (
-          <ProfileForm
-            key={editing}
-            initial={editing === 'rename' ? st.playerName : ''}
-            onCancel={() => setEditing(null)}
-            onSubmit={async (n) => {
-              const ok = editing === 'add' ? await k.addProfile(n) : await k.renameProfile(st.activeProfileId, n)
-              if (ok) setEditing(null)
-              return ok
-            }}
-          />
-        )}
-        <div className="who">Suivi : <b>{st.playerName || '—'}</b></div>
-        {st.activeProfileId && (
-          <div className="who">
-            <button className="link" disabled={locked} onClick={() => setEditing('rename')}>Renommer</button>
-            {' · '}
-            <button
-              className="link"
-              disabled={locked}
-              onClick={() => { if (confirm('Supprimer le profil « ' + st.playerName + ' » et toutes ses sessions ?')) k.removeProfile(st.activeProfileId) }}
-            >
-              Supprimer
-            </button>
+      <nav className="rail">
+        <div className="logo">K<b>O</b></div>
+        {nav.map(([v, icon, label]) => (
+          <button key={v} className={view === v ? 'ri on' : 'ri'} title={label} aria-label={label} onClick={() => setView(v)}>{icon}</button>
+        ))}
+        <div className="sp" />
+        <div className={st.current ? (st.connected ? 'dot ok' : 'dot wait') : 'dot'} title={st.current ? (st.connected ? 'Jeu connecté' : 'En attente du jeu…') : 'Aucune session'} />
+        {st.profiles.map((p, i) => (
+          <button
+            key={p.id}
+            className={p.id === st.activeProfileId ? 'bubble on' : 'bubble'}
+            style={{ background: COLORS[i % COLORS.length] }}
+            disabled={locked && p.id !== st.activeProfileId}
+            title={locked ? 'Arrêtez la session pour changer de profil' : p.name}
+            onClick={() => k.selectProfile(p.id)}
+          >
+            {initials(p.name)}
+          </button>
+        ))}
+        <button className="bubble add" title="Profils" aria-label="Gérer les profils" onClick={() => setPanel(!panel)}>{panel ? '×' : '+'}</button>
+        {panel && (
+          <div className="profpanel">
+            <div className="who">Suivi : <b>{st.playerName || '—'}</b></div>
+            <ProfileForm
+              key={editing ?? 'add'}
+              initial={editing === 'rename' ? st.playerName : ''}
+              onCancel={() => { setEditing(null); setPanel(false) }}
+              onSubmit={async (n) => {
+                const ok = editing === 'rename' ? await k.renameProfile(st.activeProfileId, n) : await k.addProfile(n)
+                if (ok) { setEditing(null); setPanel(false) }
+                return ok
+              }}
+            />
+            {st.activeProfileId && (
+              <div className="who">
+                <button className="link" disabled={locked} onClick={() => setEditing('rename')}>Renommer {st.playerName}</button>
+                {' · '}
+                <button className="link" disabled={locked} onClick={() => { if (confirm('Supprimer le profil « ' + st.playerName + ' » et toutes ses sessions ?')) { k.removeProfile(st.activeProfileId); setPanel(false) } }}>Supprimer</button>
+              </div>
+            )}
           </div>
         )}
-        <div className="sec">Navigation</div>
-        {nav.map(([v, label]) => (
-          <button key={v} className={view === v ? 'navitem on' : 'navitem'} onClick={() => setView(v)}>{label}</button>
-        ))}
-        <div className={st.current ? (st.connected ? 'cnx ok' : 'cnx wait') : 'cnx'}>
-          {st.current ? (st.connected ? '● Jeu connecté' : '○ En attente du jeu…') : '○ Aucune session'}
-        </div>
       </nav>
       <main>
         {view === 'session' && <SessionView st={st} />}
-        {view === 'history' && <HistoryView st={st} />}
-        {view === 'total' && <TotalView st={st} />}
+        {view === 'progress' && <ProgressView st={st} />}
         {view === 'seasons' && <SeasonsView st={st} />}
         {view === 'teams' && <TeamsView st={st} />}
       </main>
