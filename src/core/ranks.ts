@@ -152,6 +152,16 @@ export function mmrSummary(points: MmrPoint[] = [], player = ''): MmrSummary[] {
 // shortcut: PlaylistId classés connus (10 duel, 11 doubles, 12 solo standard, 13 standard) ; les autres modes n'ont pas de variation.
 const PLAYLIST_MODE: Record<number, RankMode> = { 10: '1v1', 11: '2v2', 12: '3v3', 13: '3v3' }
 
+/** Nombre de joueurs par équipe selon le mode : un espace de rang par joueur. */
+export const TEAM_SIZE: Record<RankMode, number> = { '1v1': 1, '2v2': 2, '3v3': 3 }
+
+/** Modes classés d'une session : celui choisi, sinon ceux joués ou saisis (ordre 1v1, 2v2, 3v3) ; [] si aucun (mode non classé ou rien de joué). */
+export function sessionRankModes(s: Session): RankMode[] {
+  if (s.playlist) return PLAYLIST_MODE[s.playlist] ? [PLAYLIST_MODE[s.playlist]] : []
+  const seen = new Set<RankMode>([...s.matches.map((m) => PLAYLIST_MODE[m.playlist]), ...(s.mmr ?? []).map((p) => p.mode)].filter(Boolean))
+  return RANK_MODES.filter((m) => seen.has(m))
+}
+
 /** Échelle verticale de la courbe : englobe le début du rang du MMR le plus bas et le palier au-dessus du plus haut
  *  (marge de 15), pour que les paliers à atteindre restent visibles même avec une ou deux saisies. */
 export function rankScale(mode: RankMode, vmin: number, vmax: number): { lo: number; hi: number } {

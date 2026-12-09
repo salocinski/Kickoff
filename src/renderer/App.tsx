@@ -3,7 +3,7 @@ import logoUrl from './assets/logo.svg'
 import type { AppState } from '../shared'
 import type { MatchRecord, Session, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
-import { mmrDeltas, mmrOf, mmrSuggestions, mmrSummary, rankBands, rankScale, rankInfo, RANK_MODES, type RankMode } from '../core/ranks'
+import { mmrDeltas, mmrOf, mmrSuggestions, mmrSummary, rankBands, rankScale, rankInfo, RANK_MODES, sessionRankModes, TEAM_SIZE, type RankMode } from '../core/ranks'
 import { mateMatches, memberArchive, teamArchiveOf, teamMatches } from '../core/group'
 import { compareRows, currentAndPrevious } from '../core/compare'
 import { records } from '../core/records'
@@ -166,9 +166,9 @@ export const rankIcon = (key: string) => RANK_ICONS[`./assets/ranks/${key}.png`]
 /** MMR saisi à la main (l'API Stats n'en envoie pas) : un bloc par mode, rang, division et points jusqu'aux prochains paliers. */
 /** Reprise du dernier MMR connu par mode : une proposition, un clic pour la confirmer (devient une vraie saisie).
  *  shortcut: « Ignorer » n'est pas mémorisé (la proposition revient au prochain affichage de la page). */
-function MmrResume({ history, s, who = '' }: { history: Session[]; s: Session; who?: string }) {
+function MmrResume({ history, s, who = '', mode }: { history: Session[]; s: Session; who?: string; mode?: RankMode }) {
   const [skip, setSkip] = useState<string[]>([])
-  const list = mmrSuggestions(s, history, who).filter((x) => !skip.includes(x.mode))
+  const list = mmrSuggestions(s, history, who).filter((x) => !skip.includes(x.mode) && (!mode || x.mode === mode))
   if (list.length === 0) return null
   return (
     <section className="card resume">
@@ -183,52 +183,65 @@ function MmrResume({ history, s, who = '' }: { history: Session[]; s: Session; w
   )
 }
 
-function RankPanel({ s, me, history }: { s: Session; me: string; history: Session[] }) {
-  const k = window.kickoff
-  const [mode, setMode] = useState<RankMode>('2v2')
-  const [who, setWho] = useState('') // '' = profil suivi, sinon pseudo d'un coéquipier (session de groupe)
+/** Un espace par joueur : rang, MMR, variation, palier suivant, saisie et (groupe) bannière de reprise, sans clic préalable. */
+function PlayerSlot({ s, mode, id, label, history }: { s: Session; mode: RankMode; id: string; label: string; history: Session[] }) {
   const [val, setVal] = useState('')
   const [bad, setBad] = useState(false)
-  const sum = mmrSummary(s.mmr, who)
+  const x = mmrSummary(s.mmr, id).find((m) => m.mode === mode)
+  const r = x ? rankInfo(mode, x.last) : null
   const send = async () => {
-    const ok = val.trim() !== '' && (await k.setMmr(mode, Number(val), who || undefined))
+    const ok = val.trim() !== '' && (await window.kickoff.setMmr(mode, Number(val), id || undefined))
     setBad(!ok)
     if (ok) setVal('')
   }
   return (
+    <div className={id === '' ? 'pslot me' : 'pslot'}>
+      <div className="pswho"><span className="psav">{label.slice(0, 2).toUpperCase()}</span><b>{label}</b>{id === '' && <em>vous</em>}</div>
+      <div className="psrk">
+        {r ? <img src={rankIcon(r.icon)} alt={r.rank} /> : <span className="psnone">?</span>}
+        <div>
+          {x && r ? (
+            <>
+              <b>{r.label}</b>
+              <span>{x.last} MMR <i className={x.delta >= 0 ? 'up' : 'down'}>{x.delta >= 0 ? '+' : ''}{x.delta}</i></span>
+              {r.nextDivision && r.nextRank && r.nextDivision.points !== r.nextRank.points && <small>Prochaine division · {r.nextDivision.label} : +{r.nextDivision.points}</small>}
+              <small>{r.nextRank ? 'Prochain rang · ' + r.nextRank.label + ' : +' + r.nextRank.points : 'Rang maximal atteint'}</small>
+            </>
+          ) : <small>Saisissez le MMR affiché dans le jeu</small>}
+        </div>
+      </div>
+      {s.group && <MmrResume history={history} s={s} who={id} mode={mode} />}
+      <form className="psentry" onSubmit={(e) => { e.preventDefault(); void send() }}>
+        <input type="number" min={0} max={3000} value={val} onChange={(e) => setVal(e.target.value)} placeholder={String(x?.last ?? 'MMR')} aria-label={'MMR de ' + label} />
+        <button className="btn small" type="submit" disabled={val.trim() === ''}>↻ Mettre à jour</button>
+      </form>
+      {bad && <small className="err">Valeur invalide : entier entre 0 et 3000.</small>}
+    </div>
+  )
+}
+
+/** Rang et MMR : un espace par joueur de l'équipe, selon le mode de la session (1v1 → 1, 2v2 → 2, 3v3 → 3). */
+function RankPanel({ s, me, history }: { s: Session; me: string; history: Session[] }) {
+  const [pick, setPick] = useState<RankMode>('2v2')
+  const found = sessionRankModes(s)
+  const modes = found.length ? found : [pick]
+  const players = [['', me] as const, ...(s.group?.mates ?? []).map((m) => [m, m] as const)]
+  return (
     <section className="glass">
-      <h3>Rang et MMR{who ? ' · ' + who : ''}</h3>
-      {s.group && (
-        <div className="pills" role="group" aria-label="Joueur">
-          {[['', me] as const, ...s.group.mates.map((m) => [m, m] as const)].map(([id, label]) => (
-            <button key={id} type="button" className={id === who ? 'pill on' : 'pill'} onClick={() => { setWho(id); setVal(''); setBad(false) }}>{label}</button>
-          ))}
+      <h3>Rang et MMR</h3>
+      {found.length === 0 && (
+        <div className="pills" role="group" aria-label="Mode classé">
+          {RANK_MODES.map((m) => <button key={m} type="button" className={m === pick ? 'pill on' : 'pill'} onClick={() => setPick(m)}>{m}</button>)}
         </div>
       )}
-      <form className="mmrform" onSubmit={(e) => { e.preventDefault(); void send() }}>
-        <select className="sel" value={mode} onChange={(e) => setMode(e.target.value as RankMode)} aria-label="Mode classé">
-          {RANK_MODES.map((m) => <option key={m} value={m}>{m}</option>)}
-        </select>
-        <input type="number" min={0} max={3000} value={val} onChange={(e) => setVal(e.target.value)} placeholder={String(sum.find((x) => x.mode === mode)?.last ?? 'MMR actuel')} aria-label="MMR actuel" />
-        <button className="btn small" type="submit">Mettre à jour</button>
-      </form>
-      {s.group && <MmrResume key={who} history={history} s={s} who={who} />}
-      {bad && <small className="err">Valeur invalide : entier entre 0 et 3000.</small>}
-      {sum.length === 0 && <p className="muted">Saisissez votre MMR (affiché dans le jeu) pour suivre votre rang. Vous pouvez le mettre à jour à tout moment.</p>}
-      {sum.map((x) => {
-        const r = rankInfo(x.mode, x.last)
-        return (
-          <div className="rank" key={x.mode}>
-            <img src={rankIcon(r.icon)} alt={r.rank} />
-            <div>
-              <b>{x.mode} · {r.label}</b>
-              <span>{x.last} MMR <i className={x.delta >= 0 ? 'up' : 'down'}>{x.delta >= 0 ? '+' : ''}{x.delta}</i> <small>(début de session : {x.first})</small></span>
-              {r.nextDivision && r.nextRank && r.nextDivision.points !== r.nextRank.points && <small>Prochaine division · {r.nextDivision.label} : +{r.nextDivision.points}</small>}
-              {r.nextRank ? <small>Prochain rang · {r.nextRank.label} : +{r.nextRank.points}</small> : <small>Rang maximal atteint</small>}
-            </div>
+      {modes.map((mode) => (
+        <div key={mode}>
+          {modes.length > 1 && <h4 className="psmode">{mode}</h4>}
+          <div className="pslots">
+            {players.slice(0, TEAM_SIZE[mode]).map(([id, label]) => <PlayerSlot key={id + mode} s={s} mode={mode} id={id} label={label} history={history} />)}
           </div>
-        )
-      })}
+        </div>
+      ))}
     </section>
   )
 }

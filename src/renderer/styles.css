@@ -91,6 +91,18 @@ small { display: block; color: var(--muted); font-size: 10px; letter-spacing: 1p
 .resumerow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .resumerow span { flex: 1; min-width: 220px; }
 .resumerow small { display: inline; text-transform: none; letter-spacing: 0; font-size: 12px; opacity: .7; }
+.pslots { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; align-items: stretch; margin-top: 10px; }
+.psmode { margin: 14px 0 0; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #ffffffa0; }
+.pslot { background: #ffffff0f; border: 1px solid #ffffff1f; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pslot.me { border-color: #ff9d2e88; box-shadow: 0 0 0 1px #ff9d2e33 inset; }
+.pswho { display: flex; align-items: center; gap: 10px; } .pswho b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
+.pswho em { font-style: normal; font-size: 11px; color: #ff9d2e; border: 1px solid #ff9d2e88; border-radius: 20px; padding: 1px 8px; }
+.psav { width: 30px; height: 30px; border-radius: 50%; background: #1873ff; display: grid; place-items: center; font-size: 11px; font-weight: 800; flex: none; }
+.psrk { display: flex; gap: 12px; align-items: center; } .psrk img { width: 64px; height: 64px; object-fit: contain; flex: none; }
+.psrk div { display: flex; flex-direction: column; gap: 2px; } .psrk small { color: #ffffffb0; } .psrk i { font-style: normal; font-weight: 800; }
+.psnone { width: 64px; height: 64px; display: grid; place-items: center; font-size: 28px; opacity: .4; flex: none; }
+.psentry { display: flex; gap: 8px; align-items: center; margin-top: auto; } .psentry input { flex: 1; min-width: 0; max-width: none; padding: 8px 12px; }
+.pslot .resume { margin: 0; padding: 8px 10px; }
 .card.curve svg { width: 100%; height: auto; margin-top: 6px; }.diff { display: block; margin-top: 4px; font-weight: 800; }
 .diff.up { color: #4ade80; }
 .diff.down { color: #f87171; }
