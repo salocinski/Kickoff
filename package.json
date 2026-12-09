@@ -10,9 +10,18 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
+    "dist": "electron-vite build && electron-builder --win nsis",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
+  },
+  "build": {
+    "appId": "fr.kickoff.stats",
+    "productName": "Kickoff",
+    "directories": { "output": "dist" },
+    "files": ["out/**", "package.json"],
+    "win": { "target": "nsis" },
+    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "artifactName": "Kickoff-Setup-${version}.exe" }
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
@@ -20,6 +29,7 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.3.0",
     "electron": "45.5.0",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
