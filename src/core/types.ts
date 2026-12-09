@@ -8,6 +8,8 @@ export interface MatchRecord {
   shots: number
   saves: number
   playlist: number // Game.PlaylistId de l'API Stats ; 0 = inconnu
+  goalsFor?: number // score de l'équipe du joueur (absent : anciens matchs)
+  goalsAgainst?: number // score de l'équipe adverse
   mates?: PlayerLine[] // session de groupe : stats des coéquipiers suivis dans ce match
 }
 

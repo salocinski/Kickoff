@@ -87,4 +87,7 @@ small { display: block; color: var(--muted); font-size: 10px; letter-spacing: 1p
 .cards .big { font-size: 20px; font-weight: 800; margin: 6px 0; }
 .card.list { margin-bottom: 12px; } .card.list .line b.w { color: #4ade80; } .card.list .line b.x { color: #f87171; }
 .sub { display: flex; gap: 18px; border-bottom: 1px solid #ffffff14; margin-bottom: 14px; }
-.sub button { padding: 8px 2px; background: none; color: #ffffff99; border-bottom: 2px solid transparent; } .sub button.on { color: #fff; font-weight: 700; border-bottom-color: var(--orange); }.cartouche .dots { justify-content: flex-start; margin-top: 8px; }.card.curve svg { width: 100%; height: auto; margin-top: 6px; }
+.sub button { padding: 8px 2px; background: none; color: #ffffff99; border-bottom: 2px solid transparent; } .sub button.on { color: #fff; font-weight: 700; border-bottom-color: var(--orange); }.cartouche .dots { justify-content: flex-start; margin-top: 8px; }.card.curve svg { width: 100%; height: auto; margin-top: 6px; }.diff { display: block; margin-top: 4px; font-weight: 800; }
+.diff.up { color: #4ade80; }
+.diff.down { color: #f87171; }
+.card.list .score { font-weight: 900; font-size: 16px; min-width: 64px; text-align: center; }

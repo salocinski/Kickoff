@@ -18,6 +18,7 @@ export class MatchTracker {
   private lastPlayer = new Map<string, PlayerState>() // MatchGuid -> dernière ligne du joueur
   private playlists = new Map<string, number>() // MatchGuid -> PlaylistId
   private lastMates = new Map<string, PlayerState[]>() // MatchGuid -> dernières lignes des coéquipiers suivis
+  private scores = new Map<string, { f: number; a: number }>() // MatchGuid -> buts pour / contre de l'équipe du joueur
   private mates = new Set<string>() // pseudos suivis (minuscules)
   private onlyPlaylist = 0 // 0 = tous les modes
 
@@ -61,6 +62,10 @@ export class MatchTracker {
         this.lastPlayer.set(guid, me)
         const mates = (data.Players as PlayerState[]).filter((p) => p !== me && p.TeamNum === me.TeamNum && this.mates.has(p.Name?.toLowerCase() ?? ''))
         this.lastMates.set(guid, mates)
+        const teams = (data.Game as { Teams?: { TeamNum?: number; Score?: number }[] } | undefined)?.Teams
+        const mine = teams?.find((t) => t.TeamNum === me.TeamNum)
+        const opp = teams?.find((t) => t.TeamNum !== me.TeamNum)
+        if (typeof mine?.Score === 'number' && typeof opp?.Score === 'number') this.scores.set(guid, { f: mine.Score, a: opp.Score })
       }
       const pid = (data.Game as { PlaylistId?: unknown } | undefined)?.PlaylistId
       if (typeof pid === 'number') this.playlists.set(guid, pid)
@@ -68,6 +73,7 @@ export class MatchTracker {
       const me = this.lastPlayer.get(guid)
       const winner = data.WinnerTeamNum
       const playlist = this.playlists.get(guid) ?? 0
+      const sc = this.scores.get(guid)
       if (me && typeof winner === 'number' && typeof me.TeamNum === 'number' && (!this.onlyPlaylist || playlist === this.onlyPlaylist)) {
         const mates: PlayerLine[] = (this.lastMates.get(guid) ?? []).map((p) => ({ name: p.Name ?? '', goals: p.Goals ?? 0, assists: p.Assists ?? 0, shots: p.Shots ?? 0, saves: p.Saves ?? 0, score: p.Score ?? 0 }))
         this.onMatch({
@@ -80,16 +86,19 @@ export class MatchTracker {
           shots: me.Shots ?? 0,
           saves: me.Saves ?? 0,
           playlist,
+          ...(sc ? { goalsFor: sc.f, goalsAgainst: sc.a } : {}),
           ...(mates.length ? { mates } : {})
         })
       }
       this.lastPlayer.delete(guid)
       this.lastMates.delete(guid)
       this.playlists.delete(guid)
+      this.scores.delete(guid)
     } else if (msg.Event === 'MatchDestroyed') {
       this.lastPlayer.delete(guid)
       this.lastMates.delete(guid)
       this.playlists.delete(guid)
+      this.scores.delete(guid)
     }
   }
 }

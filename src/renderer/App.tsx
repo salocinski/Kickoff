@@ -4,7 +4,7 @@ import type { MatchRecord, Session, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
 import { mmrSummary, rankBands, rankInfo, RANK_MODES, type RankMode } from '../core/ranks'
 import { mateMatches, memberArchive, teamArchiveOf, teamMatches } from '../core/group'
-import { computeStats, computeStatsByMode, inPeriod, type ModeAgg, type Period } from '../core/stats'
+import { computeStats, computeStatsByMode, goalDiff, inPeriod, type ModeAgg, type Period } from '../core/stats'
 import { activeSeason, currentSeason, inSeason, seasonRange, sortSeasons, type Season } from '../core/seasons'
 
 const COLORS = ['#1873ff', '#ff8a1f', '#7c3aed', '#10b981', '#ec4899', '#eab308']
@@ -46,12 +46,12 @@ function ProfileForm({ initial = '', onSubmit, onCancel }: { initial?: string; o
   )
 }
 
-function ModeDetail({ name, s }: { name: string; s: Stats }) {
+function ModeDetail({ name, s, diff }: { name: string; s: Stats; diff?: { avg: number; n: number } | null }) {
   return (
     <section className="glass">
       <h3>{name}<span>{s.matches} matchs</span></h3>
       <div className="hero">
-        <div><div className="n">{pct(s.winRate)}</div><small>victoires · {s.wins} / {s.losses}</small></div>
+        <div><div className="n">{pct(s.winRate)}</div><small>victoires · {s.wins} / {s.losses}</small>{diff && <small className={diff.avg >= 0 ? 'diff up' : 'diff down'} title={`Sur ${diff.n} match(s) avec score`}>écart moyen {diff.avg > 0 ? '+' : ''}{diff.avg.toFixed(1).replace('.', ',')} buts</small>}</div>
         <div className="bar"><i style={{ width: pct(s.winRate) }} /></div>
       </div>
       <Cells items={perMatch(s)} />
@@ -59,7 +59,7 @@ function ModeDetail({ name, s }: { name: string; s: Stats }) {
   )
 }
 
-// shortcut: pas de score par équipe dans MatchRecord, le bilan montre le résultat V/D ; ajouter le score si on l'enregistre.
+// shortcut: le bilan garde le résultat V/D (le score par match est dans la liste des derniers matchs) ; les anciens matchs n'ont pas de score.
 // Auto : le bilan suit chaque match. Sans Auto : il est figé jusqu'à « Recalculer ».
 function Bilan({ matches }: { matches: MatchRecord[] }) {
   const [auto, setAuto] = useState(true)
@@ -144,7 +144,7 @@ function Explorer({ session, past, seasons, archive, side, withAll, defaultPerio
       </div>
       <div className={side ? 'split' : undefined}>
         {shown ? (
-          <ModeDetail name={shown.playlist === ALL ? 'Tous les modes' : playlistName(shown.playlist)} s={shown.stats} />
+          <ModeDetail name={shown.playlist === ALL ? 'Tous les modes' : playlistName(shown.playlist)} s={shown.stats} diff={goalDiff(shown.playlist === ALL ? ms : ms.filter((m) => m.playlist === shown.playlist))} />
         ) : (
           <section className="glass"><p className="muted">{p === 'session' ? 'En attente du premier match…' : 'Aucun match sur cette période.'}</p></section>
         )}
@@ -334,7 +334,9 @@ function SoloSession({ st, s }: { st: AppState; s: Session }) {
             <div className="line" key={m.id}>
               <b className={m.won ? 'w' : 'x'}>{m.won ? 'V' : 'D'}</b>
               <span>{playlistName(m.playlist)}</span>
-              <span className="muted">{m.goals} buts · {m.assists} passes · {m.saves} arrêts</span>
+              {m.goalsFor !== undefined && m.goalsAgainst !== undefined
+                ? <span className="score">{m.goalsFor} – {m.goalsAgainst}</span>
+                : <span className="muted">{m.goals} buts · {m.assists} passes · {m.saves} arrêts</span>}
               <span className="muted">{new Date(m.endedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
             </div>
           ))}
