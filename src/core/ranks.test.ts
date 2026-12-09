@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMmrPoint, mmrOf, mmrSuggestions, mmrSummary, rankScale, RANK_MODES, rankInfo, rankBands, mmrDeltas } from './ranks'
+import { addMmrPoint, mmrOf, mmrSuggestions, mmrSummary, rankScale, sessionRankModes, TEAM_SIZE, RANK_MODES, rankInfo, rankBands, mmrDeltas } from './ranks'
 import type { MatchRecord, Session } from './types'
 
 const S: Session = { id: 's', startedAt: 0, matches: [] }
@@ -116,6 +116,28 @@ describe('mmrSummary', () => {
     })
     it('sans saisie : aucune variation', () => {
       expect(mmrDeltas([mm('a', 1)], undefined).size).toBe(0)
+    })
+  })
+
+  // KIC-46 : un espace de rang par joueur selon le mode de la session
+  describe('sessionRankModes', () => {
+    const m = (playlist: number) => ({ playlist }) as MatchRecord
+    it('mode choisi : ce mode seul, même sans match', () => {
+      expect(sessionRankModes({ ...S, playlist: 11 })).toEqual(['2v2'])
+      expect(sessionRankModes({ ...S, playlist: 13 })).toEqual(['3v3']) // Standard compte pour le 3v3
+    })
+    it('mode non classé choisi : aucun mode', () => {
+      expect(sessionRankModes({ ...S, playlist: 2 })).toEqual([])
+    })
+    it('tous les modes : modes joués ou saisis, dans l\'ordre 1v1, 2v2, 3v3, sans doublon', () => {
+      const s: Session = { ...S, matches: [m(12), m(11), m(11), m(99)], mmr: [{ at: 1, mode: '1v1', mmr: 900 }] }
+      expect(sessionRankModes(s)).toEqual(['1v1', '2v2', '3v3'])
+    })
+    it('rien joué ni saisi : aucun mode', () => {
+      expect(sessionRankModes(S)).toEqual([])
+    })
+    it('un espace par joueur : 1, 2 puis 3', () => {
+      expect(RANK_MODES.map((x) => TEAM_SIZE[x])).toEqual([1, 2, 3])
     })
   })
 
