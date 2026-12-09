@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { AppState } from '../shared'
 import type { MatchRecord, Session, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
-import { mmrSummary, rankInfo, RANK_MODES, type RankMode } from '../core/ranks'
+import { mmrSummary, rankBands, rankInfo, RANK_MODES, type RankMode } from '../core/ranks'
 import { mateMatches, memberArchive, teamArchiveOf, teamMatches } from '../core/group'
 import { computeStats, computeStatsByMode, inPeriod, type ModeAgg, type Period } from '../core/stats'
 import { activeSeason, currentSeason, inSeason, seasonRange, sortSeasons, type Season } from '../core/seasons'
@@ -573,16 +573,65 @@ function TotalView({ st }: { st: AppState }) {
   )
 }
 
-/** Progression : Historique et Cumul (la courbe d'évolution du rang arrive avec la carte suivante). */
+// shortcut: points espacés régulièrement (ordre des saisies, pas le temps réel) ; toutes les saisies de MMR du profil, sans filtre de période.
+/** Courbe d'évolution du rang : MMR saisi, rangs officiels en repères, un point par saisie (vert = hausse, rouge = baisse). */
+function RankCurve({ st }: { st: AppState }) {
+  const sessions = [...st.history, ...(st.current ? [st.current] : [])]
+  const all = sessions.flatMap((s) => s.mmr ?? []).sort((a, b) => a.at - b.at)
+  const modes = RANK_MODES.filter((m) => all.some((p) => p.mode === m))
+  const [mode, setMode] = useState<RankMode | null>(null)
+  if (modes.length === 0) return <section className="glass"><p className="muted">Aucun MMR saisi. Utilisez le bouton ↻ pendant une session pour le renseigner : la courbe se construit à chaque saisie.</p></section>
+  const m = mode && modes.includes(mode) ? mode : modes[modes.length - 1]
+  const pts = all.filter((p) => p.mode === m)
+  const lo = Math.min(...pts.map((p) => p.mmr)) - 15, hi = Math.max(...pts.map((p) => p.mmr)) + 15
+  const W = 900, H = 340, X0 = 200, X1 = 880, Y0 = 20, Y1 = 320
+  const yPos = (v: number) => Math.min(Math.max(Y1 - ((v - lo) / (hi - lo || 1)) * (Y1 - Y0), Y0), Y1)
+  // repères trop proches (rang contenant le bas de la courbe) : on garde le plus élevé
+  const bands = rankBands(m, lo, hi).reverse().filter((b, j, a) => a.slice(0, j).every((c) => Math.abs(yPos(c.start) - yPos(b.start)) >= 28)).reverse()
+  const y = (v: number) => Y1 - ((v - lo) / (hi - lo || 1)) * (Y1 - Y0)
+  const x = (i: number) => (pts.length === 1 ? (X0 + X1) / 2 : X0 + (i / (pts.length - 1)) * (X1 - X0))
+  const last = pts[pts.length - 1]
+  const info = rankInfo(m, last.mmr)
+  return (
+    <>
+      <div className="tabs">
+        <div>{modes.map((x2) => <button key={x2} className={x2 === m ? 'tab on' : 'tab'} onClick={() => setMode(x2)}>{x2}</button>)}</div>
+        <span className="muted">{pts.length} saisies · {last.mmr} MMR · {info.label}</span>
+      </div>
+      <section className="card curve">
+        <small>Évolution du rang · {m}</small>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Courbe d'évolution du MMR">
+          <defs><linearGradient id="cg"><stop offset="0" stopColor="#1873ff" /><stop offset="1" stopColor="#ff8a1f" /></linearGradient></defs>
+          {bands.map((b) => (
+            <g key={b.rank}>
+              {b.start >= lo && b.start <= hi && <line x1={X0} x2={X1 + 10} y1={y(b.start)} y2={y(b.start)} stroke="#ffffff22" strokeDasharray="4 6" />}
+              <image href={rankIcon(b.icon)} x={6} y={yPos(b.start) - 26} width={52} height={52} />
+              <text x={64} y={yPos(b.start) + 4} fill="#9cc0ff" fontSize={13}>{b.rank} · {b.start}</text>
+            </g>
+          ))}
+          {pts.length > 1 && <polyline fill="none" stroke="url(#cg)" strokeWidth={4} points={pts.map((p, i) => `${x(i)},${y(p.mmr)}`).join(' ')} />}
+          {pts.map((p, i) => (
+            <circle key={p.at + '-' + i} cx={x(i)} cy={y(p.mmr)} r={i === pts.length - 1 ? 9 : 6} fill={i === 0 ? '#1873ff' : p.mmr >= pts[i - 1].mmr ? '#22c55e' : '#ef4444'} stroke="#fff" strokeWidth={i === pts.length - 1 ? 3 : 1}>
+              <title>{p.mmr} MMR · {new Date(p.at).toLocaleString('fr-FR')}</title>
+            </circle>
+          ))}
+        </svg>
+      </section>
+    </>
+  )
+}
+
+/** Progression : courbe du rang, Historique et Cumul. */
 function ProgressView({ st }: { st: AppState }) {
-  const [tab, setTab] = useState<'history' | 'total'>('history')
+  const [tab, setTab] = useState<'rank' | 'history' | 'total'>('rank')
   return (
     <>
       <div className="sub">
+        <button className={tab === 'rank' ? 'on' : ''} onClick={() => setTab('rank')}>Rang & MMR</button>
         <button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>Historique</button>
         <button className={tab === 'total' ? 'on' : ''} onClick={() => setTab('total')}>Cumul</button>
       </div>
-      {tab === 'history' ? <HistoryView st={st} /> : <TotalView st={st} />}
+      {tab === 'rank' ? <RankCurve st={st} /> : tab === 'history' ? <HistoryView st={st} /> : <TotalView st={st} />}
     </>
   )
 }
