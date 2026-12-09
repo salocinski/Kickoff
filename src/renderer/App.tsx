@@ -279,7 +279,7 @@ function SeasonsView({ st }: { st: AppState }) {
                 <b>{x.matches} matchs · {x.wins} V / {x.losses} D · {pct(x.winRate)} · {pct(x.shotAccuracy)} précision</b>
               </div>
               <small className="avgs">
-                {s.id === active && <><button className="link" disabled={!!st.current} title={st.current ? 'Arrêtez la session en cours pour clôturer la saison' : undefined} onClick={() => { if (confirm('Clôturer la saison « ' + s.name + ' » maintenant ?\n\nLe détail des matchs de cette saison sera remplacé par les moyennes (irréversible). Une copie du fichier de données est conservée.')) k.closeSeason(s.id) }}>Clôturer la saison</button>{' · '}</>}
+                {s.id === active && <><button className="link" disabled={!!st.current} title={st.current ? 'Arrêtez la session en cours pour clôturer la saison' : undefined} onClick={() => { if (confirm('Clôturer la saison « ' + s.name + ' » maintenant ?\n\nLe détail des matchs de cette saison sera remplacé par les moyennes (irréversible), sauf ceux de la semaine en cours, compactés ensuite. Une copie du fichier de données est conservée.')) k.closeSeason(s.id) }}>Clôturer la saison</button>{' · '}</>}
                 {s.end !== undefined && <><button className="link" onClick={() => k.reopenSeason(s.id)}>Rouvrir</button>{' · '}</>}
                 <button className="link" onClick={() => { if (confirm('Supprimer la saison « ' + s.name + ' » ? Les matchs sont conservés.')) k.removeSeason(s.id) }}>Supprimer</button>
               </small>

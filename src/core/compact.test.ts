@@ -54,6 +54,19 @@ describe('compactage de saison', () => {
     expect(computeStats([], again.profiles[0].archive!['a']).matches).toBe(5) // 3 + 1 (mixte) + 1 (tard)
     expect(again.profiles[0].sessions.map((s) => s.id)).toEqual(['mixte', 's3']) // 'tard' vidée ; hors saison conservées
   })
+  it('avant = limite : les matchs plus récents restent en détail, Total inchangé avant / après', () => {
+    const all = (x: Data) => x.profiles.flatMap((p) => p.sessions.flatMap((s) => s.matches))
+    const arch = (x: Data) => x.profiles.flatMap((p) => Object.values(p.archive ?? {}).flat())
+    const avant = computeStats(all(data()))
+    const out = compactSeason(data(), 'a', d('2026-04-15')) // seuls les matchs de mars et du 1er avril partent
+    expect(all(out).filter((x) => x.endedAt < d('2026-04-15') && x.endedAt >= d('2026-03-01')).length).toBe(0)
+    expect(all(out).some((x) => x.endedAt === d('2026-05-01'))).toBe(true) // mai (dans la saison, après la limite) conservé
+    expect(computeStats(all(out), arch(out))).toEqual(avant) // Total (détail restant + archives) identique
+    // compactage différé : un second passage plus tard termine le travail, sans double compte
+    const fin = compactSeason(out, 'a', Infinity)
+    expect(computeStats(all(fin), arch(fin))).toEqual(avant)
+    expect(compactSeason(fin, 'a', Infinity)).toBe(fin) // idempotent : rien à refaire → même objet
+  })
   it('sans effet : saison ouverte, inconnue, ou sans match', () => {
     const base = data()
     expect(compactSeason(base, 'b')).toBe(base)

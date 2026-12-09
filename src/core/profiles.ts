@@ -87,17 +87,15 @@ export function withSession(d: Data, profileId: string, s: Session): Data {
 }
 
 /**
- * Compactage d'une saison close : dans chaque profil, ses matchs sont remplacés par des totaux par mode (ajoutés à l'archive existante).
- * Les sessions vidées disparaissent. Irréversible ; sans effet si la saison est inconnue ou ouverte.
+ * Compactage d'une saison close : dans chaque profil, ses matchs terminés avant l'instant « before » sont remplacés par des totaux par mode
+ * (ajoutés à l'archive existante) ; les plus récents restent en détail. Les sessions vidées disparaissent. Irréversible ; sans effet si la saison est inconnue ou ouverte.
  */
-export function compactSeason(d: Data, seasonId: string): Data {
+export function compactSeason(d: Data, seasonId: string, before = Infinity): Data {
   const s = d.seasons.find((x) => x.id === seasonId)
   const r = seasonRange(d.seasons, seasonId)
   if (!s || s.end === undefined || !r) return d
-  const inRange = (m: { endedAt: number }) => m.endedAt >= r[0] && m.endedAt < r[1]
-  return {
-    ...d,
-    profiles: d.profiles.map((p) => {
+  const inRange = (m: { endedAt: number }) => m.endedAt >= r[0] && m.endedAt < Math.min(r[1], before)
+  const profiles = d.profiles.map((p) => {
       const taken = p.sessions.flatMap((x) => x.matches.filter(inRange))
       if (!taken.length) return p
       return {
@@ -105,6 +103,6 @@ export function compactSeason(d: Data, seasonId: string): Data {
         sessions: p.sessions.map((x) => ({ ...x, matches: x.matches.filter((m) => !inRange(m)) })).filter((x) => x.matches.length > 0),
         archive: { ...p.archive, [seasonId]: mergeModeAggs(p.archive?.[seasonId] ?? [], aggregateByMode(taken)) }
       }
-    })
-  }
+  })
+  return profiles.every((p, i) => p === d.profiles[i]) ? d : { ...d, profiles }
 }
