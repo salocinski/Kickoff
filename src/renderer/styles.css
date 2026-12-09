@@ -67,7 +67,7 @@ small { display: block; color: var(--muted); font-size: 10px; letter-spacing: 1p
 .chk { display: flex; gap: 6px; align-items: center; }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
 /* KIC-30 : rail d'icônes et page Session */
-.rail { width: 64px; flex: none; position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 0 14px; background: #00000050; border-right: 1px solid #ffffff1a; }
+.rail { width: 64px; flex: none; position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 0 14px; background: #00000050; border-right: 1px solid #ffffff1a; }
 .rail .logo { font-size: 16px; margin-bottom: 6px; }
 .rail .sp { flex: 1; }
 .ri { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; background: none; color: #ffffffb0; border-left: 3px solid transparent; }
@@ -109,4 +109,4 @@ body.is-hud { min-height: 0; height: 100vh; overflow: hidden; background: #0a103
 .hudbody .t { display: flex; gap: 10px; align-items: center; } .hudbody img { width: 40px; height: 40px; }
 .hudbody .dots { justify-content: flex-start; margin: 6px 0 0; }
 .hudbody .mmr.sm { font-size: 18px; margin-top: 10px; }.hudbody .cells { gap: 6px; margin-top: 8px; }
-.hudbody .cell { padding: 6px 4px; } .hudbody .cell b { font-size: 16px; } .hudbody .cell small { font-size: 9px; }.hudbody .cells { grid-template-columns: repeat(3, minmax(0, 1fr)); } .hudbody .cell small { letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hudbody .cell { padding: 6px 4px; } .hudbody .cell b { font-size: 16px; } .hudbody .cell small { font-size: 9px; }.hudbody .cells { grid-template-columns: repeat(3, minmax(0, 1fr)); } .hudbody .cell small { letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }.rail img.logo { display: block; margin-bottom: 6px; }

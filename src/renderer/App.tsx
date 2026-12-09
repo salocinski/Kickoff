@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import logoUrl from './assets/logo.svg'
 import type { AppState } from '../shared'
 import type { MatchRecord, Session, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
@@ -869,7 +870,7 @@ export function App() {
     <div className="app">
       <div className="drag" />
       <nav className="rail">
-        <div className="logo">K<b>O</b></div>
+        <img className="logo" src={logoUrl} alt="Kickoff" width={52} height={52} />
         {nav.map(([v, icon, label]) => (
           <button key={v} className={view === v ? 'ri on' : 'ri'} title={label} aria-label={label} onClick={() => setView(v)}>{icon}</button>
         ))}
