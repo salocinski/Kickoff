@@ -67,7 +67,7 @@ small { display: block; color: var(--muted); font-size: 10px; letter-spacing: 1p
 .chk { display: flex; gap: 6px; align-items: center; }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
 /* KIC-30 : rail d'icônes et page Session */
-.rail { width: 64px; flex: none; position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 0 14px; background: #00000050; border-right: 1px solid #ffffff1a; }
+.rail { width: 64px; flex: none; position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 0 14px; background: #00000050; border-right: 1px solid #ffffff1a; }
 .rail .logo { font-size: 16px; margin-bottom: 6px; }
 .rail .sp { flex: 1; }
 .ri { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; background: none; color: #ffffffb0; border-left: 3px solid transparent; }

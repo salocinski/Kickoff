@@ -870,7 +870,7 @@ export function App() {
     <div className="app">
       <div className="drag" />
       <nav className="rail">
-        <img className="logo" src={logoUrl} alt="Kickoff" width={36} height={36} />
+        <img className="logo" src={logoUrl} alt="Kickoff" width={52} height={52} />
         {nav.map(([v, icon, label]) => (
           <button key={v} className={view === v ? 'ri on' : 'ri'} title={label} aria-label={label} onClick={() => setView(v)}>{icon}</button>
         ))}
