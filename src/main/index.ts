@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu } from 'electron'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { computeStats, computeStatsByMode } from '../core/stats'
+import { computeStats, computeStatsByMode, periodStart } from '../core/stats'
 import { MatchTracker } from '../core/tracker'
 import { addSeason, closeSeason, parseDay, removeSeason, reopenSeason } from '../core/seasons'
 import { addProfile, compactSeason, removeProfile, renameProfile, selectProfile, withSession } from '../core/profiles'
@@ -76,6 +76,10 @@ function stopSession(): void {
 
 app.whenReady().then(() => {
   data = load()
+  // Compactage différé : saisons closes, matchs d'avant la semaine en cours (idempotent ; copie de sécurité si quelque chose change)
+  const weekStart = periodStart('week', Date.now())
+  const compacted = data.seasons.filter((s) => s.end !== undefined).reduce((d, s) => compactSeason(d, s.id, weekStart), data)
+  if (compacted !== data) { backup(); data = compacted; save(data) }
   tracker = new MatchTracker(active()?.name ?? '', (m) => {
     if (current && !current.matches.some((x) => x.id === m.id)) {
       current.matches.push(m)
@@ -124,7 +128,7 @@ app.whenReady().then(() => {
     const seasons = closeSeason(data.seasons, String(id), Date.now())
     if (!seasons) return false
     backup()
-    data = compactSeason({ ...data, seasons }, String(id))
+    data = compactSeason({ ...data, seasons }, String(id), periodStart('week', Date.now())) // la semaine en cours reste en détail (filtres Jour/Semaine exacts)
     save(data)
     push()
     return true
