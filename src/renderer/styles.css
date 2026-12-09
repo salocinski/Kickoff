@@ -92,4 +92,11 @@ small { display: block; color: var(--muted); font-size: 10px; letter-spacing: 1p
 .diff.down { color: #f87171; }
 .card.list .score { font-weight: 900; font-size: 16px; min-width: 64px; text-align: center; }.card.list .delta { min-width: 120px; text-align: right; font-weight: 800; }
 .card.list .delta.up { color: #4ade80; }
-.card.list .delta.down { color: #f87171; }
+.card.list .delta.down { color: #f87171; }.cmp { width: 100%; border-collapse: collapse; margin-top: 14px; }
+.cmp th, .cmp td { padding: 10px 8px; text-align: right; border-top: 1px solid #ffffff14; }
+.cmp th:first-child, .cmp td:first-child { text-align: left; }
+.cmp th small { display: block; font-weight: 400; }
+.cmp .delta { font-weight: 800; }
+.cmp .delta.up { color: #4ade80; }
+.cmp .delta.down { color: #f87171; }
+.glass select { background: #0006; color: #fff; border: 1px solid #ffffff2a; border-radius: 20px; padding: 6px 12px; }
