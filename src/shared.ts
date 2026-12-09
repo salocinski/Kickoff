@@ -1,6 +1,7 @@
 import type { Session, Stats } from './core/types'
 import type { ModeStats } from './core/stats'
 import type { GameStatus } from './main/gameConfig'
+import type { Season } from './core/seasons'
 
 export interface ProfileInfo {
   id: string
@@ -13,6 +14,7 @@ export interface AppState {
   playerName: string // pseudo du profil actif
   connected: boolean // WebSocket du jeu connecté
   game: GameStatus // config de l'API Stats du jeu (PacketSendRate)
+  seasons: Season[] // saisons définies par l'utilisateur, triées par début
   current: Session | null
   currentStats: Stats
   currentByMode: ModeStats[] // session en cours, un bloc par mode joué
@@ -28,6 +30,8 @@ export interface KickoffApi {
   removeProfile(id: string): Promise<boolean>
   configureGame(): Promise<boolean> // PacketSendRate=30 dans le dossier du jeu détecté ; false si échec
   chooseGameDir(): Promise<boolean> // sélection manuelle ; false si annulé ou mauvais dossier
+  addSeason(name: string, day: string): Promise<boolean> // day = AAAA-MM-JJ ; false si nom vide/pris, date invalide ou déjà utilisée
+  removeSeason(id: string): Promise<boolean>
   startSession(): Promise<void>
   stopSession(): Promise<void>
   onState(cb: (s: AppState) => void): void

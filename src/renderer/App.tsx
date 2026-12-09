@@ -3,13 +3,14 @@ import type { AppState } from '../shared'
 import type { MatchRecord, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
 import { computeStats, computeStatsByMode, inPeriod, type Period } from '../core/stats'
+import { currentSeason, inSeason, seasonRange, sortSeasons, type Season } from '../core/seasons'
 
 const COLORS = ['#1873ff', '#ff8a1f', '#7c3aed', '#10b981', '#ec4899', '#eab308']
 const initials = (n: string) => (n.trim().slice(0, 2) || '?').toUpperCase()
 
 const pct = (x: number) => Math.round(x * 100) + ' %'
 const f1 = (x: number) => x.toFixed(1)
-type View = 'session' | 'history' | 'total'
+type View = 'session' | 'history' | 'total' | 'seasons'
 
 function Cells({ items }: { items: [string, string][] }) {
   return (
@@ -95,18 +96,23 @@ const PERIODS: [Period, string][] = [['session', 'Session'], ['day', 'Jour'], ['
 const pastMatches = (st: AppState): MatchRecord[] => st.history.flatMap((s) => s.matches)
 
 /** Onglets par mode + filtre de période ; `session` = matchs de la session en cours (null si aucune). */
-function Explorer({ session, past, side, withAll, defaultPeriod = 'session' }: {
+function Explorer({ session, past, seasons, side, withAll, defaultPeriod = 'session' }: {
   session: MatchRecord[] | null
   past: MatchRecord[]
+  seasons: Season[]
   side?: ReactNode
   withAll?: boolean
   defaultPeriod?: Period
 }) {
-  const [period, setPeriod] = useState<Period>(defaultPeriod)
+  const [period, setPeriod] = useState<Period | 'season'>(defaultPeriod)
+  const [seasonId, setSeasonId] = useState('')
   const [mode, setMode] = useState<number | null>(null)
-  const periods = PERIODS.filter(([p]) => p !== 'session' || session)
+  const periods: [Period | 'season', string][] = [...PERIODS.filter(([p]) => p !== 'session' || session), ...(seasons.length ? [['season', 'Saison'] as [Period | 'season', string]] : [])]
   const p = periods.some(([x]) => x === period) ? period : periods[0][0]
-  const ms = p === 'session' ? (session ?? []) : inPeriod([...past, ...(session ?? [])], p, Date.now())
+  const bySeason = sortSeasons(seasons).reverse() // plus récente d'abord
+  const sid = bySeason.some((s) => s.id === seasonId) ? seasonId : (currentSeason(seasons, Date.now()) ?? bySeason[0])?.id ?? ''
+  const all = [...past, ...(session ?? [])]
+  const ms = p === 'session' ? (session ?? []) : p === 'season' ? inSeason(all, seasons, sid) : inPeriod(all, p, Date.now())
   const tabs = [...(withAll && ms.length ? [{ playlist: ALL, stats: computeStats(ms) }] : []), ...computeStatsByMode(ms)]
   const shown = tabs.find((t) => t.playlist === mode) ?? tabs[0]
 
@@ -124,6 +130,11 @@ function Explorer({ session, past, side, withAll, defaultPeriod = 'session' }: {
           {periods.map(([x, label]) => (
             <button key={x} className={x === p ? 'pill on' : 'pill'} onClick={() => setPeriod(x)}>{label}</button>
           ))}
+          {p === 'season' && (
+            <select className="sel" aria-label="Saison" value={sid} onChange={(e) => setSeasonId(e.target.value)}>
+              {bySeason.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          )}
         </div>
       </div>
       <div className={side ? 'split' : undefined}>
@@ -167,7 +178,7 @@ function SessionView({ st }: { st: AppState }) {
         <h2>Session en cours <span>· {st.playerName}</span></h2>
         <button className="btn" onClick={() => k.stopSession()}>Arrêter</button>
       </header>
-      <Explorer session={st.current.matches} past={pastMatches(st)} side={<Bilan matches={st.current.matches} />} />
+      <Explorer session={st.current.matches} past={pastMatches(st)} seasons={st.seasons} side={<Bilan matches={st.current.matches} />} />
     </>
   )
 }
@@ -240,6 +251,49 @@ function GameSetup({ game }: { game: AppState['game'] }) {
   )
 }
 
+const dayText = (ms: number) => new Date(ms).toLocaleDateString('fr-FR')
+
+/** Saisons : définies à la main (début ; la fin est le début de la suivante) + comparaison des résultats. */
+function SeasonsView({ st }: { st: AppState }) {
+  const [name, setName] = useState('')
+  const [day, setDay] = useState(() => new Date().toLocaleDateString('sv-SE')) // AAAA-MM-JJ, heure locale
+  const [ok, setOk] = useState(true)
+  const k = window.kickoff
+  const all = [...pastMatches(st), ...(st.current?.matches ?? [])]
+  return (
+    <>
+      <header className="top"><h2>Saisons</h2></header>
+      <section className="glass">
+        {st.seasons.length === 0 && <p className="muted">Aucune saison. Ajoutez la première : elle commence à la date choisie et se termine au début de la suivante.</p>}
+        {sortSeasons(st.seasons).reverse().map((s) => {
+          const [from, to] = seasonRange(st.seasons, s.id)!
+          const x = computeStats(inSeason(all, st.seasons, s.id))
+          return (
+            <div className="hrow" key={s.id}>
+              <div className="line">
+                <span>{s.name} · du {dayText(from)} {Number.isFinite(to) ? 'au ' + dayText(to - 1) : '(en cours)'}</span>
+                <b>{x.matches} matchs · {x.wins} V / {x.losses} D · {pct(x.winRate)} · {pct(x.shotAccuracy)} précision</b>
+              </div>
+              <small className="avgs">
+                <button className="link" onClick={() => { if (confirm('Supprimer la saison « ' + s.name + ' » ? Les matchs sont conservés.')) k.removeSeason(s.id) }}>Supprimer</button>
+              </small>
+            </div>
+          )
+        })}
+      </section>
+      <form
+        className="glass seasonform"
+        onSubmit={async (e) => { e.preventDefault(); const r = await k.addSeason(name, day); setOk(r); if (r) setName('') }}
+      >
+        <input aria-label="Nom de la saison" placeholder="Nom (ex. Saison 20)" maxLength={64} value={name} onChange={(e) => setName(e.target.value)} />
+        <input aria-label="Date de début" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+        <button className="pill on" type="submit">Ajouter</button>
+        {!ok && <span className="muted">Nom vide ou déjà pris, ou date déjà utilisée.</span>}
+      </form>
+    </>
+  )
+}
+
 function HistoryView({ st }: { st: AppState }) {
   return (
     <>
@@ -269,7 +323,7 @@ function TotalView({ st }: { st: AppState }) {
   return (
     <>
       <header className="top"><h2>Cumul</h2></header>
-      <Explorer session={st.current?.matches ?? null} past={pastMatches(st)} withAll defaultPeriod="total" />
+      <Explorer session={st.current?.matches ?? null} past={pastMatches(st)} seasons={st.seasons} withAll defaultPeriod="total" />
     </>
   )
 }
@@ -285,7 +339,7 @@ export function App() {
   if (!st) return null
   const k = window.kickoff
   const locked = !!st.current // profils figés pendant une session
-  const nav: [View, string][] = [['session', 'Session'], ['history', 'Historique'], ['total', 'Cumul']]
+  const nav: [View, string][] = [['session', 'Session'], ['history', 'Historique'], ['total', 'Cumul'], ['seasons', 'Saisons']]
 
   return (
     <div className="app">
@@ -346,6 +400,7 @@ export function App() {
         {view === 'session' && <SessionView st={st} />}
         {view === 'history' && <HistoryView st={st} />}
         {view === 'total' && <TotalView st={st} />}
+        {view === 'seasons' && <SeasonsView st={st} />}
       </main>
     </div>
   )
