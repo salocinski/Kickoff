@@ -15,7 +15,7 @@ const api: KickoffApi = {
   removeSeason: (id) => ipcRenderer.invoke('season:remove', id),
   startSession: (o) => ipcRenderer.invoke('session:start', o),
   stopSession: () => ipcRenderer.invoke('session:stop'),
-  setMmr: (mode, mmr) => ipcRenderer.invoke('session:mmr', mode, mmr),
+  setMmr: (mode, mmr, player) => ipcRenderer.invoke('session:mmr', mode, mmr, player),
   toggleHud: () => ipcRenderer.invoke('hud:toggle'),
   resizeHud: (expanded) => ipcRenderer.invoke('hud:size', expanded),
   onState: (cb) => { ipcRenderer.on('state', (_e, s: AppState) => cb(s)) }

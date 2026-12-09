@@ -149,8 +149,8 @@ app.whenReady().then(() => {
   ipcMain.handle('season:remove', (_e, id: unknown) => applySeasons(removeSeason(data.seasons, String(id))))
   ipcMain.handle('session:start', (_e, o: unknown) => startSession(o))
   ipcMain.handle('session:stop', stopSession)
-  ipcMain.handle('session:mmr', (_e, mode: unknown, mmr: unknown) => {
-    const next = current && addMmrPoint(current, mode, mmr, Date.now())
+  ipcMain.handle('session:mmr', (_e, mode: unknown, mmr: unknown, player?: unknown) => {
+    const next = current && addMmrPoint(current, mode, mmr, Date.now(), player)
     if (!next) return false
     current = next
     save(withSession(data, data.activeProfileId, current)) // sauvegarde incrémentale, comme pour les matchs

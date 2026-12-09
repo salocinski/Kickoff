@@ -46,7 +46,7 @@ export interface KickoffApi {
   removeSeason(id: string): Promise<boolean>
   startSession(opts?: SessionOptions): Promise<void>
   stopSession(): Promise<void>
-  setMmr(mode: '1v1' | '2v2' | '3v3', mmr: number): Promise<boolean> // MMR saisi pendant la session ; false si pas de session ou valeur invalide
+  setMmr(mode: '1v1' | '2v2' | '3v3', mmr: number, player?: string): Promise<boolean> // MMR saisi pendant la session (player = coéquipier, absent = profil suivi) ; false si pas de session, valeur ou joueur invalide
   toggleHud(): Promise<boolean> // ouvre ou ferme le mini-HUD ; renvoie true s'il est ouvert
   resizeHud(expanded: boolean): Promise<void> // taille repliée ou dépliée (appelé depuis le HUD)
   onState(cb: (s: AppState) => void): void

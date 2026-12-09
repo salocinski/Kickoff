@@ -34,6 +34,7 @@ export interface MmrPoint {
   at: number
   mode: '1v1' | '2v2' | '3v3'
   mmr: number
+  player?: string // pseudo du coéquipier suivi ; absent = profil suivi (anciennes données comprises)
 }
 
 export interface Session {
