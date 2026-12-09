@@ -9,6 +9,7 @@ import type { Session } from '../core/types'
 import type { AppState } from '../shared'
 import { backup, load, save, type Data } from './store'
 import { configureGame, findGameDir, gameStatus, type GameStatus } from './gameConfig'
+import { addMmrPoint } from '../core/ranks'
 
 const STATS_URL = 'ws://localhost:49124' // API Stats officielle de Rocket League : WebPort (49123 = TCP brut)
 let data: Data
@@ -69,7 +70,7 @@ function stopSession(): void {
   const s = current
   current = null
   ws?.close()
-  if (s.matches.length) data = withSession(data, data.activeProfileId, { ...s, endedAt: Date.now() }) // session vide non conservée
+  if (s.matches.length || s.mmr?.length) data = withSession(data, data.activeProfileId, { ...s, endedAt: Date.now() }) // session vide non conservée
   save(data)
   push()
 }
@@ -137,6 +138,14 @@ app.whenReady().then(() => {
   ipcMain.handle('season:remove', (_e, id: unknown) => applySeasons(removeSeason(data.seasons, String(id))))
   ipcMain.handle('session:start', startSession)
   ipcMain.handle('session:stop', stopSession)
+  ipcMain.handle('session:mmr', (_e, mode: unknown, mmr: unknown) => {
+    const next = current && addMmrPoint(current, mode, mmr, Date.now())
+    if (!next) return false
+    current = next
+    save(withSession(data, data.activeProfileId, current)) // sauvegarde incrémentale, comme pour les matchs
+    push()
+    return true
+  })
 
   Menu.setApplicationMenu(null) // pas de barre de menu (Fichier, Édition…) ; shortcut: les raccourcis des outils de dev disparaissent aussi
   win = new BrowserWindow({

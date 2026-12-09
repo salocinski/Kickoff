@@ -15,6 +15,7 @@ const api: KickoffApi = {
   removeSeason: (id) => ipcRenderer.invoke('season:remove', id),
   startSession: () => ipcRenderer.invoke('session:start'),
   stopSession: () => ipcRenderer.invoke('session:stop'),
+  setMmr: (mode, mmr) => ipcRenderer.invoke('session:mmr', mode, mmr),
   onState: (cb) => { ipcRenderer.on('state', (_e, s: AppState) => cb(s)) }
 }
 contextBridge.exposeInMainWorld('kickoff', api)

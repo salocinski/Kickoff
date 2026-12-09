@@ -100,7 +100,7 @@ export function compactSeason(d: Data, seasonId: string, before = Infinity): Dat
       if (!taken.length) return p
       return {
         ...p,
-        sessions: p.sessions.map((x) => ({ ...x, matches: x.matches.filter((m) => !inRange(m)) })).filter((x) => x.matches.length > 0),
+        sessions: p.sessions.map((x) => ({ ...x, matches: x.matches.filter((m) => !inRange(m)) })).filter((x) => x.matches.length > 0 || x.mmr?.length),
         archive: { ...p.archive, [seasonId]: mergeModeAggs(p.archive?.[seasonId] ?? [], aggregateByMode(taken)) }
       }
   })

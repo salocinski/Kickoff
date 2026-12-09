@@ -56,3 +56,11 @@ small { display: block; color: var(--muted); font-size: 10px; letter-spacing: 1p
 .seasonform { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
 .seasonform input, .sel { padding: 8px 12px; border-radius: 10px; border: 1px solid #ffffff33; background: #ffffff14; color: #fff; font: inherit; color-scheme: dark; }
 .sel option { background: #151a33; }
+/* KIC-27 : rang et MMR */
+.mmrform { display: flex; gap: 8px; align-items: center; margin: 10px 0; flex-wrap: wrap; }
+.mmrform input { width: 130px; padding: 8px 12px; border-radius: 20px; background: #0006; border: 1px solid #ffffff22; color: inherit; }
+.rank { display: flex; gap: 14px; align-items: center; padding: 10px 0; border-top: 1px solid #ffffff14; }
+.rank img { width: 72px; height: 72px; object-fit: contain; }
+.rank div { display: flex; flex-direction: column; gap: 2px; }
+.rank small, .err { color: #ffffffb0; } .err { color: #ff9b9b; }
+.rank i { font-style: normal; font-weight: 800; } .up { color: #10b981; } .down { color: #ff6b6b; }

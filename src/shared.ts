@@ -37,5 +37,6 @@ export interface KickoffApi {
   removeSeason(id: string): Promise<boolean>
   startSession(): Promise<void>
   stopSession(): Promise<void>
+  setMmr(mode: '1v1' | '2v2' | '3v3', mmr: number): Promise<boolean> // MMR saisi pendant la session ; false si pas de session ou valeur invalide
   onState(cb: (s: AppState) => void): void
 }
