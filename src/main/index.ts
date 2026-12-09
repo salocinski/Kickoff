@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { computeStats, computeStatsByMode } from '../core/stats'
 import { MatchTracker } from '../core/tracker'
+import { addSeason, parseDay, removeSeason } from '../core/seasons'
 import { addProfile, removeProfile, renameProfile, selectProfile, withSession } from '../core/profiles'
 import type { Session } from '../core/types'
 import type { AppState } from '../shared'
@@ -30,6 +31,7 @@ function state(): AppState {
     playerName: active()?.name ?? '',
     connected,
     game,
+    seasons: data.seasons,
     current,
     currentStats: computeStats(current?.matches ?? []),
     currentByMode: computeStatsByMode(current?.matches ?? []),
@@ -106,6 +108,16 @@ app.whenReady().then(() => {
     push()
     return true
   })
+  // Saisons : communes à tous les profils, modifiables à tout moment (n'affectent pas les matchs)
+  const applySeasons = (next: Data['seasons'] | null): boolean => {
+    if (!next) return false
+    data = { ...data, seasons: next }
+    save(data)
+    push()
+    return true
+  }
+  ipcMain.handle('season:add', (_e, name: unknown, day: unknown) => applySeasons(addSeason(data.seasons, String(name), parseDay(String(day)) ?? NaN, randomUUID())))
+  ipcMain.handle('season:remove', (_e, id: unknown) => applySeasons(removeSeason(data.seasons, String(id))))
   ipcMain.handle('session:start', startSession)
   ipcMain.handle('session:stop', stopSession)
 

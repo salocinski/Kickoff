@@ -53,3 +53,6 @@ small { display: block; color: var(--muted); font-size: 10px; letter-spacing: 1p
 .modal-back { position: fixed; inset: 0; background: #000a; display: grid; place-items: center; z-index: 10; }
 .modal { max-width: 520px; padding: 20px 24px; background: #151a33; } .modal h3 { margin: 0 0 10px; } .modal ol { padding-left: 20px; line-height: 1.7; }
 .modal code { background: #ffffff1a; padding: 1px 5px; border-radius: 4px; }.drag { position: fixed; top: 0; left: 0; right: 0; height: 36px; z-index: 5; -webkit-app-region: drag; } /* zone de déplacement ; les boutons Windows restent cliquables par-dessus */
+.seasonform { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+.seasonform input, .sel { padding: 8px 12px; border-radius: 10px; border: 1px solid #ffffff33; background: #ffffff14; color: #fff; font: inherit; color-scheme: dark; }
+.sel option { background: #151a33; }

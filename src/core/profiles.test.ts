@@ -9,20 +9,20 @@ const id = () => 'id' + ++n
 describe('migrate', () => {
   it('ancien format : le pseudo et les sessions deviennent le premier profil actif', () => {
     const d = migrate({ playerName: 'Moi', sessions: [sess('s1')] }, () => 'p1')
-    expect(d).toEqual({ profiles: [{ id: 'p1', name: 'Moi', sessions: [sess('s1')] }], activeProfileId: 'p1' })
+    expect(d).toEqual({ profiles: [{ id: 'p1', name: 'Moi', sessions: [sess('s1')] }], activeProfileId: 'p1', seasons: [] })
   })
   it('vide ou invalide : aucun profil', () => {
-    expect(migrate(null, id)).toEqual({ profiles: [], activeProfileId: '' })
-    expect(migrate({ playerName: ' ', sessions: [] }, id)).toEqual({ profiles: [], activeProfileId: '' })
+    expect(migrate(null, id)).toEqual({ profiles: [], activeProfileId: '', seasons: [] })
+    expect(migrate({ playerName: ' ', sessions: [] }, id)).toEqual({ profiles: [], activeProfileId: '', seasons: [] })
   })
   it('nouveau format : ignore les profils invalides, corrige le profil actif', () => {
     const d = migrate({ profiles: [{ id: 'a', name: 'A' }, { name: 'sans id' }], activeProfileId: 'zzz' }, id)
-    expect(d).toEqual({ profiles: [{ id: 'a', name: 'A', sessions: [] }], activeProfileId: 'a' })
+    expect(d).toEqual({ profiles: [{ id: 'a', name: 'A', sessions: [] }], activeProfileId: 'a', seasons: [] })
   })
 })
 
 describe('gestion des profils', () => {
-  const base: Data = { profiles: [{ id: 'a', name: 'Alpha', sessions: [] }, { id: 'b', name: 'Beta', sessions: [sess('s')] }], activeProfileId: 'a' }
+  const base: Data = { profiles: [{ id: 'a', name: 'Alpha', sessions: [] }, { id: 'b', name: 'Beta', sessions: [sess('s')] }], activeProfileId: 'a', seasons: [] }
 
   it('ajout : actif, pseudo nettoyé ; refuse vide et doublon (casse ignorée)', () => {
     const d = addProfile(base, '  Gamma ', 'c')!
@@ -44,7 +44,7 @@ describe('gestion des profils', () => {
     const d = removeProfile(base, 'a')!
     expect(d.profiles.map((p) => p.id)).toEqual(['b'])
     expect(d.activeProfileId).toBe('b')
-    expect(removeProfile(d, 'b')).toEqual({ profiles: [], activeProfileId: '' })
+    expect(removeProfile(d, 'b')).toEqual({ profiles: [], activeProfileId: '', seasons: [] })
     expect(removeProfile(base, 'zz')).toBeNull()
   })
   it('withSession : ajoute puis remplace sans doublon, sans muter l’original', () => {
