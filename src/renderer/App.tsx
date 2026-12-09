@@ -4,6 +4,7 @@ import type { MatchRecord, Session, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
 import { mmrDeltas, mmrSummary, rankBands, rankInfo, RANK_MODES, type RankMode } from '../core/ranks'
 import { mateMatches, memberArchive, teamArchiveOf, teamMatches } from '../core/group'
+import { compareRows, currentAndPrevious } from '../core/compare'
 import { records } from '../core/records'
 import { computeStats, computeStatsByMode, goalDiff, inPeriod, type ModeAgg, type Period } from '../core/stats'
 import { activeSeason, currentSeason, inSeason, seasonRange, sortSeasons, type Season } from '../core/seasons'
@@ -670,18 +671,93 @@ function RecordsView({ st }: { st: AppState }) {
   )
 }
 
-/** Progression : courbe du rang, records, Historique et Cumul. */
+/** Comparaison : semaine ou jour en cours contre le précédent, ou deux saisons (totaux compactés inclus). shortcut: jour et semaine n'incluent pas les totaux compactés (le détail de la semaine en cours est toujours conservé). */
+function CompareView({ st }: { st: AppState }) {
+  const all = [...pastMatches(st), ...(st.current?.matches ?? [])]
+  const [span, setSpan] = useState<'week' | 'day' | 'season'>('week')
+  const [mode, setMode] = useState<number>(ALL)
+  const bySeason = sortSeasons(st.seasons).reverse() // plus récente d'abord
+  const [ida, setIda] = useState('')
+  const [idb, setIdb] = useState('')
+  const cur = currentSeason(st.seasons, Date.now())?.id ?? bySeason[0]?.id ?? ''
+  const a = bySeason.some((s) => s.id === ida) ? ida : cur
+  const b = bySeason.some((s) => s.id === idb) ? idb : (bySeason.find((s) => s.id !== a)?.id ?? '')
+  const modes = [...new Set([...all.map((m) => m.playlist), ...Object.values(st.archive).flat().map((x) => x.playlist)])]
+  const shown = mode === ALL || modes.includes(mode) ? mode : ALL
+  const pick = (ms: MatchRecord[], extra: ModeAgg[] = []) =>
+    shown === ALL ? computeStats(ms, extra) : (computeStatsByMode(ms, extra).find((t) => t.playlist === shown)?.stats ?? computeStats([]))
+  let sa: Stats, sb: Stats, la: string, lb: string
+  if (span === 'season') {
+    sa = pick(inSeason(all, st.seasons, a), st.archive[a] ?? [])
+    sb = pick(inSeason(all, st.seasons, b), st.archive[b] ?? [])
+    la = bySeason.find((s) => s.id === a)?.name ?? '—'
+    lb = bySeason.find((s) => s.id === b)?.name ?? '—'
+  } else {
+    const r = currentAndPrevious(all, span, Date.now())
+    sa = pick(r.current)
+    sb = pick(r.previous)
+    la = span === 'week' ? 'Cette semaine' : "Aujourd'hui"
+    lb = span === 'week' ? 'Semaine précédente' : 'Hier'
+  }
+  const fmt = (v: number, p: boolean, n: number) => (n === 0 ? '—' : p ? pct(v) : f1(v))
+  const spans: ['week' | 'day' | 'season', string][] = [['week', 'Semaine'], ['day', 'Jour'], ['season', 'Saison']]
+  return (
+    <>
+      <div className="tabs">
+        <div>
+          {[ALL, ...modes].map((p) => (
+            <button key={p} className={p === shown ? 'tab on' : 'tab'} onClick={() => setMode(p)}>{p === ALL ? 'Tous les modes' : playlistName(p)}</button>
+          ))}
+        </div>
+        <div className="pills">
+          {spans.filter(([x]) => x !== 'season' || bySeason.length >= 2).map(([x, label]) => (
+            <button key={x} className={x === span ? 'pill on' : 'pill'} onClick={() => setSpan(x)}>{label}</button>
+          ))}
+        </div>
+      </div>
+      <section className="glass">
+        <h3>Comparaison<span>{la} · {lb}</span></h3>
+        {span === 'season' && (
+          <div className="pills">
+            <select aria-label="Saison A" value={a} onChange={(e) => setIda(e.target.value)}>{bySeason.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+            <span className="muted">contre</span>
+            <select aria-label="Saison B" value={b} onChange={(e) => setIdb(e.target.value)}>{bySeason.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+          </div>
+        )}
+        <table className="cmp">
+          <thead><tr><th /><th>{la}<small>{sa.matches} matchs</small></th><th>{lb}<small>{sb.matches} matchs</small></th><th>Écart</th></tr></thead>
+          <tbody>
+            {compareRows(sa, sb).map((r) => {
+              const none = sa.matches === 0 || sb.matches === 0
+              const flat = Math.abs(r.delta) < 0.005
+              const txt = (r.delta > 0 ? '+' : '') + (r.pct ? Math.round(r.delta * 100) + ' pts' : r.delta.toFixed(1))
+              return (
+                <tr key={r.label}>
+                  <td>{r.label}</td><td>{fmt(r.a, r.pct, sa.matches)}</td><td>{fmt(r.b, r.pct, sb.matches)}</td>
+                  <td className={none || flat ? 'delta' : r.delta > 0 ? 'delta up' : 'delta down'}>{none ? '—' : flat ? '＝' : (r.delta > 0 ? '▲ ' : '▼ ') + txt}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </section>
+    </>
+  )
+}
+
+/** Progression : courbe du rang, records, comparaison, Historique et Cumul. */
 function ProgressView({ st }: { st: AppState }) {
-  const [tab, setTab] = useState<'rank' | 'records' | 'history' | 'total'>('rank')
+  const [tab, setTab] = useState<'rank' | 'records' | 'compare' | 'history' | 'total'>('rank')
   return (
     <>
       <div className="sub">
         <button className={tab === 'rank' ? 'on' : ''} onClick={() => setTab('rank')}>Rang & MMR</button>
         <button className={tab === 'records' ? 'on' : ''} onClick={() => setTab('records')}>Records</button>
+        <button className={tab === 'compare' ? 'on' : ''} onClick={() => setTab('compare')}>Comparer</button>
         <button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>Historique</button>
         <button className={tab === 'total' ? 'on' : ''} onClick={() => setTab('total')}>Cumul</button>
       </div>
-      {tab === 'rank' ? <RankCurve st={st} /> : tab === 'records' ? <RecordsView st={st} /> : tab === 'history' ? <HistoryView st={st} /> : <TotalView st={st} />}
+      {tab === 'rank' ? <RankCurve st={st} /> : tab === 'records' ? <RecordsView st={st} /> : tab === 'compare' ? <CompareView st={st} /> : tab === 'history' ? <HistoryView st={st} /> : <TotalView st={st} />}
     </>
   )
 }
