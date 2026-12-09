@@ -25,5 +25,7 @@ export interface Stats {
   avgGoals: number
   avgAssists: number
   avgShots: number
+  avgSaves: number
+  shotAccuracy: number // buts / tirs sur l'ensemble des matchs, 0..1
   avgScore: number
 }
