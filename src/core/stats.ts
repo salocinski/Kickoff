@@ -1,5 +1,19 @@
 import type { MatchRecord, Stats } from './types'
 
+export type Period = 'session' | 'day' | 'week' | 'total'
+
+/** Début de période en heure locale : minuit pour « jour », lundi minuit pour « semaine », 0 pour « total ». */
+export function periodStart(p: Exclude<Period, 'session'>, now: number): number {
+  if (p === 'total') return 0
+  const d = new Date(now)
+  d.setHours(0, 0, 0, 0)
+  if (p === 'week') d.setDate(d.getDate() - ((d.getDay() + 6) % 7)) // lundi = 0
+  return d.getTime()
+}
+
+export const inPeriod = (matches: MatchRecord[], p: Exclude<Period, 'session'>, now: number): MatchRecord[] =>
+  matches.filter((m) => m.endedAt >= periodStart(p, now))
+
 export interface ModeStats {
   playlist: number
   stats: Stats

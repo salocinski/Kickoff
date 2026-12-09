@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { AppState } from '../shared'
 import type { MatchRecord, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
+import { computeStats, computeStatsByMode, inPeriod, type Period } from '../core/stats'
 
 const COLORS = ['#1873ff', '#ff8a1f', '#7c3aed', '#10b981', '#ec4899', '#eab308']
 const initials = (n: string) => (n.trim().slice(0, 2) || '?').toUpperCase()
@@ -86,9 +87,56 @@ function Bilan({ matches }: { matches: MatchRecord[] }) {
   )
 }
 
+const ALL = -1 // onglet « tous les modes » (les PlaylistId réels sont >= 0)
+const PERIODS: [Period, string][] = [['session', 'Session'], ['day', 'Jour'], ['week', 'Semaine'], ['total', 'Total']]
+const pastMatches = (st: AppState): MatchRecord[] => st.history.flatMap((s) => s.matches)
+
+/** Onglets par mode + filtre de période ; `session` = matchs de la session en cours (null si aucune). */
+function Explorer({ session, past, side, withAll, defaultPeriod = 'session' }: {
+  session: MatchRecord[] | null
+  past: MatchRecord[]
+  side?: ReactNode
+  withAll?: boolean
+  defaultPeriod?: Period
+}) {
+  const [period, setPeriod] = useState<Period>(defaultPeriod)
+  const [mode, setMode] = useState<number | null>(null)
+  const periods = PERIODS.filter(([p]) => p !== 'session' || session)
+  const p = periods.some(([x]) => x === period) ? period : periods[0][0]
+  const ms = p === 'session' ? (session ?? []) : inPeriod([...past, ...(session ?? [])], p, Date.now())
+  const tabs = [...(withAll && ms.length ? [{ playlist: ALL, stats: computeStats(ms) }] : []), ...computeStatsByMode(ms)]
+  const shown = tabs.find((t) => t.playlist === mode) ?? tabs[0]
+
+  return (
+    <>
+      <div className="tabs">
+        <div>
+          {tabs.map((t) => (
+            <button key={t.playlist} className={t === shown ? 'tab on' : 'tab'} onClick={() => setMode(t.playlist)}>
+              {t.playlist === ALL ? 'Tous les modes' : playlistName(t.playlist)}<i>{t.stats.matches}</i>
+            </button>
+          ))}
+        </div>
+        <div className="pills">
+          {periods.map(([x, label]) => (
+            <button key={x} className={x === p ? 'pill on' : 'pill'} onClick={() => setPeriod(x)}>{label}</button>
+          ))}
+        </div>
+      </div>
+      <div className={side ? 'split' : undefined}>
+        {shown ? (
+          <ModeDetail name={shown.playlist === ALL ? 'Tous les modes' : playlistName(shown.playlist)} s={shown.stats} />
+        ) : (
+          <section className="glass"><p className="muted">{p === 'session' ? 'En attente du premier match…' : 'Aucun match sur cette période.'}</p></section>
+        )}
+        {side}
+      </div>
+    </>
+  )
+}
+
 function SessionView({ st }: { st: AppState }) {
   const k = window.kickoff
-  const [mode, setMode] = useState<number | null>(null)
   if (!st.current) {
     return (
       <>
@@ -109,32 +157,13 @@ function SessionView({ st }: { st: AppState }) {
       </>
     )
   }
-  const modes = st.currentByMode
-  const shown = modes.find((m) => m.playlist === mode) ?? modes[0]
   return (
     <>
       <header className="top">
         <h2>Session en cours <span>· {st.playerName}</span></h2>
         <button className="btn" onClick={() => k.stopSession()}>Arrêter</button>
       </header>
-      <div className="tabs">
-        <div>
-          {modes.map((m) => (
-            <button key={m.playlist} className={m === shown ? 'tab on' : 'tab'} onClick={() => setMode(m.playlist)}>
-              {playlistName(m.playlist)}<i>{m.stats.matches}</i>
-            </button>
-          ))}
-        </div>
-        <div className="pills">
-          {/* shortcut: seule la période « Session » existe, les autres arrivent avec KIC-10 */}
-          <span className="pill on">Session</span>
-          {['Jour', 'Semaine', 'Total'].map((p) => <button key={p} className="pill" disabled title="Bientôt (KIC-10)">{p}</button>)}
-        </div>
-      </div>
-      <div className="split">
-        {shown ? <ModeDetail name={playlistName(shown.playlist)} s={shown.stats} /> : <section className="glass"><p className="muted">En attente du premier match…</p></section>}
-        <Bilan matches={st.current.matches} />
-      </div>
+      <Explorer session={st.current.matches} past={pastMatches(st)} side={<Bilan matches={st.current.matches} />} />
     </>
   )
 }
@@ -160,14 +189,10 @@ function HistoryView({ st }: { st: AppState }) {
 }
 
 function TotalView({ st }: { st: AppState }) {
-  const s = st.totalStats
   return (
     <>
       <header className="top"><h2>Cumul</h2></header>
-      <section className="glass">
-        <h3>Toutes sessions<span>{s.matches} matchs</span></h3>
-        <Cells items={[['Victoires / Défaites', `${s.wins} / ${s.losses}`], ['Taux de victoire', pct(s.winRate)], ...perMatch(s)]} />
-      </section>
+      <Explorer session={st.current?.matches ?? null} past={pastMatches(st)} withAll defaultPeriod="total" />
     </>
   )
 }
