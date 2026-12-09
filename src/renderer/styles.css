@@ -45,4 +45,11 @@ small { display: block; color: var(--muted); font-size: 10px; letter-spacing: 1p
 .side .pform input { flex: 1 1 100%; min-width: 0; max-width: none; }
 .btn.small { padding: 6px 14px; font-size: 12px; }
 .err { color: #f87171; width: 100%; text-transform: none; letter-spacing: 0; }.hrow { border-top: 1px solid #ffffff14; } .hrow .line { border-top: 0; padding-bottom: 2px; }
-.avgs { text-transform: none; letter-spacing: 0; font-size: 12px; padding-bottom: 8px; }.warn { border-color: #ff8a1f88; margin-bottom: 14px; } .warn .actions { margin-top: 10px; }
+.avgs { text-transform: none; letter-spacing: 0; font-size: 12px; padding-bottom: 8px; }.warn { border-color: #ff8a1f88; margin-bottom: 14px; } .warn .actions { margin-top: 10px; }.warn .actions { display: flex; gap: 8px; }
+.tip { position: relative; display: inline-block; vertical-align: middle; }
+.tipbtn { width: 20px; height: 20px; border-radius: 50%; border: 1px solid #ffffff55; background: #ffffff14; color: #fff; font-weight: 700; font-size: 12px; cursor: help; padding: 0; }
+.tipbox { display: none; position: absolute; left: 0; top: 26px; z-index: 5; width: 300px; padding: 10px 12px; border-radius: 10px; background: #0d1226; border: 1px solid #ffffff33; font-size: 12px; line-height: 1.5; box-shadow: 0 8px 24px #0008; }
+.tip:hover .tipbox, .tip:focus-within .tipbox { display: block; }
+.modal-back { position: fixed; inset: 0; background: #000a; display: grid; place-items: center; z-index: 10; }
+.modal { max-width: 520px; padding: 20px 24px; background: #151a33; } .modal h3 { margin: 0 0 10px; } .modal ol { padding-left: 20px; line-height: 1.7; }
+.modal code { background: #ffffff1a; padding: 1px 5px; border-radius: 4px; }

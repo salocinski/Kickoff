@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { AppState } from '../shared'
 import type { MatchRecord, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
@@ -173,22 +173,69 @@ function SessionView({ st }: { st: AppState }) {
 }
 
 /** Bandeau : l'API Stats du jeu doit être activée (PacketSendRate > 0) et le jeu relancé. */
+/** Infobulle « ? » (survol ou focus clavier) : quel dossier choisir. */
+function FolderTip() {
+  return (
+    <span className="tip">
+      <button type="button" className="tipbtn" aria-label="Aide : quel dossier choisir ?" aria-describedby="folder-tip">?</button>
+      <span id="folder-tip" role="tooltip" className="tipbox">
+        Choisissez le dossier d'installation de Rocket League : celui qui contient le dossier <b>TAGame</b>.
+        <br />Steam : …\steamapps\common\rocketleague
+        <br />Epic : …\Epic Games\rocketleague
+      </span>
+    </span>
+  )
+}
+
+// shortcut: pas de piège de focus complet (Tab peut sortir de la modale) ; ajouter un focus-trap si d'autres modales apparaissent.
+function ManualHelp({ onClose }: { onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    closeRef.current?.focus()
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [onClose])
+  return (
+    <div className="modal-back" onClick={onClose}>
+      <div className="modal glass" role="dialog" aria-modal="true" aria-labelledby="manual-title" onClick={(e) => e.stopPropagation()}>
+        <h3 id="manual-title">Activer l'API Stats à la main</h3>
+        <ol>
+          <li>Ouvrez le dossier de Rocket League, puis <code>TAGame\Config</code>.</li>
+          <li>Ouvrez <code>DefaultStatsAPI.ini</code> avec le Bloc-notes (clic droit → « Exécuter en tant qu'administrateur » si l'enregistrement est refusé).</li>
+          <li>Repérez la ligne <code>PacketSendRate=0</code> et remplacez-la par <code>PacketSendRate=30</code> (ajoutez-la si elle n'existe pas).</li>
+          <li>Enregistrez, puis <b>relancez Rocket League</b>.</li>
+        </ol>
+        <p className="muted">Kickoff se connecte ensuite tout seul au démarrage d'une session.</p>
+        <button ref={closeRef} className="pill on" onClick={onClose}>Fermer</button>
+      </div>
+    </div>
+  )
+}
+
+/** Bandeau : l'API Stats du jeu doit être activée (PacketSendRate > 0) et le jeu relancé. */
 function GameSetup({ game }: { game: AppState['game'] }) {
   const [done, setDone] = useState(false)
   const [err, setErr] = useState('')
+  const [help, setHelp] = useState(false)
+  const helpBtn = useRef<HTMLButtonElement>(null)
   const k = window.kickoff
   if (done) return <section className="glass warn">Réglage appliqué. <b>Relancez Rocket League</b> pour activer l'API Stats.</section>
   if (game.dir && game.rate) return null // déjà activée
   const act = async (fn: () => Promise<boolean>, onOk?: () => void) => { setErr(''); if (await fn()) onOk?.(); else setErr('Action impossible (mauvais dossier ou droits insuffisants).') }
+  const closeHelp = () => { setHelp(false); helpBtn.current?.focus() }
+  const failed = !game.dir || !!err || !!game.error
   return (
     <section className="glass warn">
-      {game.dir ? <>API Stats du jeu <b>désactivée</b> : sans elle, aucun match n'est suivi. Le fichier d'origine est sauvegardé (.kickoff.bak).</> : <>Dossier de Rocket League <b>introuvable</b>.</>}
+      {game.dir ? <>API Stats du jeu <b>désactivée</b> : sans elle, aucun match n'est suivi. Le fichier d'origine est sauvegardé (.kickoff.bak).</> : <>Dossier de Rocket League <b>introuvable</b>.</>} <FolderTip />
       <div className="actions">
         {game.dir
           ? <button className="pill on" onClick={() => { if (confirm("Modifier DefaultStatsAPI.ini : PacketSendRate=30 ?")) act(k.configureGame, () => setDone(true)) }}>Activer l'API Stats</button>
           : <button className="pill on" onClick={() => act(k.chooseGameDir)}>Choisir le dossier…</button>}
+        {failed && <button ref={helpBtn} className="pill" onClick={() => setHelp(true)}>Que faire ?</button>}
       </div>
       {(err || game.error) && <div className="muted">{err || game.error}</div>}
+      {help && <ManualHelp onClose={closeHelp} />}
     </section>
   )
 }
