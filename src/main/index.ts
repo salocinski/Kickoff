@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { computeStats, computeStatsByMode } from '../core/stats'
 import { MatchTracker } from '../core/tracker'
-import { addSeason, parseDay, removeSeason } from '../core/seasons'
+import { addSeason, closeSeason, parseDay, removeSeason, reopenSeason } from '../core/seasons'
 import { addProfile, removeProfile, renameProfile, selectProfile, withSession } from '../core/profiles'
 import type { Session } from '../core/types'
 import type { AppState } from '../shared'
@@ -117,6 +117,8 @@ app.whenReady().then(() => {
     return true
   }
   ipcMain.handle('season:add', (_e, name: unknown, day: unknown) => applySeasons(addSeason(data.seasons, String(name), parseDay(String(day)) ?? NaN, randomUUID())))
+  ipcMain.handle('season:close', (_e, id: unknown) => applySeasons(closeSeason(data.seasons, String(id), Date.now())))
+  ipcMain.handle('season:reopen', (_e, id: unknown) => applySeasons(reopenSeason(data.seasons, String(id))))
   ipcMain.handle('season:remove', (_e, id: unknown) => applySeasons(removeSeason(data.seasons, String(id))))
   ipcMain.handle('session:start', startSession)
   ipcMain.handle('session:stop', stopSession)
