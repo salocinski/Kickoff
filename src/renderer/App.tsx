@@ -6,6 +6,7 @@ import { mmrDeltas, mmrSummary, rankBands, rankInfo, RANK_MODES, type RankMode }
 import { mateMatches, memberArchive, teamArchiveOf, teamMatches } from '../core/group'
 import { compareRows, currentAndPrevious } from '../core/compare'
 import { records } from '../core/records'
+import { retrospective } from '../core/retro'
 import { computeStats, computeStatsByMode, goalDiff, inPeriod, type ModeAgg, type Period } from '../core/stats'
 import { activeSeason, currentSeason, inSeason, seasonRange, sortSeasons, type Season } from '../core/seasons'
 
@@ -361,11 +362,49 @@ function SoloSession({ st, s }: { st: AppState; s: Session }) {
   )
 }
 
+/** Durée lisible : « 1 h 05 » ou « 42 min ». */
+const fmtDuration = (ms: number) => { const m = Math.round(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min` }
+
+/** Rétrospective affichée à l'arrêt d'une session (au moins un match). shortcut: pas d'export en image ; fermeture par Échap ou le bouton. */
+function RetroModal({ s, st, onClose }: { s: Session; st: AppState; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    closeRef.current?.focus()
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [onClose])
+  const past = st.history.filter((h) => h.id !== s.id).flatMap((h) => h.matches)
+  const r = retrospective(s, past, Date.now())
+  const sign = (n: number) => (n > 0 ? '+' : '') + n
+  return (
+    <div className="modal-back" onClick={onClose}>
+      <div className="modal glass retro" role="dialog" aria-modal="true" aria-labelledby="retro-title" onClick={(e) => e.stopPropagation()}>
+        <h3 id="retro-title">Rétrospective de session</h3>
+        <p className="muted">{fmtDuration(r.durationMs)} · {r.matches} matchs · {r.wins} V / {r.losses} D</p>
+        <Cells items={[['Victoires', pct(r.wins / r.matches)], ['Meilleur match', r.best ? `${r.best.score} pts` : '—'], ['Meilleure série de victoires', String(r.winStreak)]]} />
+        {r.mmr.map((x) => (
+          <div className="line" key={x.mode}><span>MMR {x.mode}</span><b>{x.first} → {x.last} ({sign(x.delta)})</b></div>
+        ))}
+        {r.modes.map((x) => (
+          <div className="line" key={x.playlist}>
+            <span>{playlistName(x.playlist)} · {x.matches} matchs</span>
+            <b>{pct(x.winRate)} de victoires{x.usualWinRate !== null ? ` (habituel ${pct(x.usualWinRate)})` : ''} · précision {pct(x.shotAccuracy)}{x.usualAccuracy !== null ? ` (${pct(x.usualAccuracy)})` : ''}</b>
+          </div>
+        ))}
+        <button ref={closeRef} className="pill on" onClick={onClose}>Fermer</button>
+      </div>
+    </div>
+  )
+}
+
 function SessionView({ st }: { st: AppState }) {
   const k = window.kickoff
+  const [retro, setRetro] = useState<Session | null>(null)
   if (!st.current) {
     return (
       <>
+        {retro && <RetroModal s={retro} st={st} onClose={() => setRetro(null)} />}
         <header className="top"><h2>Nouvelle session</h2></header>
         <GameSetup game={st.game} />
         <section className="glass start">
@@ -387,7 +426,7 @@ function SessionView({ st }: { st: AppState }) {
     <>
       <header className="top">
         <h2>Session en cours <span>· {st.playerName}{st.current.playlist ? ' · ' + playlistName(st.current.playlist) : ''}</span></h2>
-        <button className="btn" onClick={() => k.stopSession()}>Arrêter</button>
+        <button className="btn" onClick={() => { setRetro(st.current!.matches.length ? st.current! : null); void k.stopSession() }}>Arrêter</button>
       </header>
       {st.current.group ? (
         <>
