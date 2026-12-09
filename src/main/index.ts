@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { computeStats, computeStatsByMode } from '../core/stats'
@@ -7,6 +7,7 @@ import { addProfile, removeProfile, renameProfile, selectProfile, withSession } 
 import type { Session } from '../core/types'
 import type { AppState } from '../shared'
 import { load, save, type Data } from './store'
+import { configureGame, findGameDir, gameStatus, type GameStatus } from './gameConfig'
 
 const STATS_URL = 'ws://localhost:49124' // API Stats officielle de Rocket League : WebPort (49123 = TCP brut)
 let data: Data
@@ -16,6 +17,7 @@ let ws: WebSocket | null = null
 let retry: ReturnType<typeof setTimeout> | undefined
 let win: BrowserWindow | null = null
 let tracker: MatchTracker
+let game: GameStatus = { dir: null, rate: null } // état de la config du jeu (rafraîchi au démarrage et après action)
 
 const active = () => data.profiles.find((p) => p.id === data.activeProfileId)
 
@@ -27,6 +29,7 @@ function state(): AppState {
     activeProfileId: data.activeProfileId,
     playerName: active()?.name ?? '',
     connected,
+    game,
     current,
     currentStats: computeStats(current?.matches ?? []),
     currentByMode: computeStatsByMode(current?.matches ?? []),
@@ -91,6 +94,18 @@ app.whenReady().then(() => {
   ipcMain.handle('profile:select', (_e, id: unknown) => apply(selectProfile(data, String(id))))
   ipcMain.handle('profile:rename', (_e, id: unknown, name: unknown) => apply(renameProfile(data, String(id), String(name))))
   ipcMain.handle('profile:remove', (_e, id: unknown) => apply(removeProfile(data, String(id))))
+  // Config du jeu : le dossier vient toujours du processus principal (jamais d'un chemin envoyé par l'interface)
+  game = gameStatus(findGameDir())
+  ipcMain.handle('game:configure', () => { if (game.dir) { game = configureGame(game.dir); push() }; return !game.error })
+  ipcMain.handle('game:choose', async () => {
+    const r = await dialog.showOpenDialog({ title: 'Dossier de Rocket League', properties: ['openDirectory'] })
+    if (r.canceled || !r.filePaths[0]) return false
+    const g = gameStatus(r.filePaths[0])
+    if (!g.dir) return false // pas de TAGame/Config/DefaultStatsAPI.ini : mauvais dossier
+    game = g
+    push()
+    return true
+  })
   ipcMain.handle('session:start', startSession)
   ipcMain.handle('session:stop', stopSession)
 

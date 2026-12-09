@@ -144,6 +144,7 @@ function SessionView({ st }: { st: AppState }) {
     return (
       <>
         <header className="top"><h2>Nouvelle session</h2></header>
+        <GameSetup game={st.game} />
         <section className="glass start">
           {st.activeProfileId ? (
             <>
@@ -168,6 +169,27 @@ function SessionView({ st }: { st: AppState }) {
       </header>
       <Explorer session={st.current.matches} past={pastMatches(st)} side={<Bilan matches={st.current.matches} />} />
     </>
+  )
+}
+
+/** Bandeau : l'API Stats du jeu doit être activée (PacketSendRate > 0) et le jeu relancé. */
+function GameSetup({ game }: { game: AppState['game'] }) {
+  const [done, setDone] = useState(false)
+  const [err, setErr] = useState('')
+  const k = window.kickoff
+  if (done) return <section className="glass warn">Réglage appliqué. <b>Relancez Rocket League</b> pour activer l'API Stats.</section>
+  if (game.dir && game.rate) return null // déjà activée
+  const act = async (fn: () => Promise<boolean>, onOk?: () => void) => { setErr(''); if (await fn()) onOk?.(); else setErr('Action impossible (mauvais dossier ou droits insuffisants).') }
+  return (
+    <section className="glass warn">
+      {game.dir ? <>API Stats du jeu <b>désactivée</b> : sans elle, aucun match n'est suivi. Le fichier d'origine est sauvegardé (.kickoff.bak).</> : <>Dossier de Rocket League <b>introuvable</b>.</>}
+      <div className="actions">
+        {game.dir
+          ? <button className="pill on" onClick={() => { if (confirm("Modifier DefaultStatsAPI.ini : PacketSendRate=30 ?")) act(k.configureGame, () => setDone(true)) }}>Activer l'API Stats</button>
+          : <button className="pill on" onClick={() => act(k.chooseGameDir)}>Choisir le dossier…</button>}
+      </div>
+      {(err || game.error) && <div className="muted">{err || game.error}</div>}
+    </section>
   )
 }
 
