@@ -38,6 +38,7 @@ function state(): AppState {
     currentByMode: computeStatsByMode(current?.matches ?? []),
     history: [...past].reverse(),
     archive: active()?.archive ?? {},
+    teamArchive: active()?.teamArchive ?? {},
     totalStats: computeStats(all.flatMap((s) => s.matches), Object.values(active()?.archive ?? {}).flat())
   }
 }
@@ -57,9 +58,16 @@ function connect(): void {
   ws.onerror = () => {} // onclose gère la reconnexion
 }
 
-function startSession(): void {
+function startSession(opts?: unknown): void {
   if (current || !active()) return
-  current = { id: randomUUID(), startedAt: Date.now(), matches: [] }
+  const o = (opts && typeof opts === 'object' ? opts : {}) as { playlist?: unknown; mateIds?: unknown; team?: unknown }
+  const playlist = Number.isInteger(o.playlist) && (o.playlist as number) > 0 ? (o.playlist as number) : 0
+  // coéquipiers : profils existants autres que le profil actif, 2 au plus (3v3)
+  const mates = [...new Set((Array.isArray(o.mateIds) ? o.mateIds : []).map((id) => data.profiles.find((p) => p.id === String(id) && p.id !== data.activeProfileId)?.name).filter((n): n is string => !!n))].slice(0, 2)
+  const team = String(o.team ?? '').trim().slice(0, 64) || [active()!.name, ...mates].join(' & ')
+  current = { id: randomUUID(), startedAt: Date.now(), matches: [], ...(playlist ? { playlist } : {}), ...(mates.length ? { group: { name: team, mates } } : {}) }
+  tracker.setMates(mates)
+  tracker.setPlaylist(playlist)
   connect()
   push()
 }
@@ -69,6 +77,8 @@ function stopSession(): void {
   clearTimeout(retry)
   const s = current
   current = null
+  tracker.setMates([])
+  tracker.setPlaylist(0)
   ws?.close()
   if (s.matches.length || s.mmr?.length) data = withSession(data, data.activeProfileId, { ...s, endedAt: Date.now() }) // session vide non conservée
   save(data)
@@ -136,7 +146,7 @@ app.whenReady().then(() => {
   })
   ipcMain.handle('season:reopen', (_e, id: unknown) => applySeasons(reopenSeason(data.seasons, String(id))))
   ipcMain.handle('season:remove', (_e, id: unknown) => applySeasons(removeSeason(data.seasons, String(id))))
-  ipcMain.handle('session:start', startSession)
+  ipcMain.handle('session:start', (_e, o: unknown) => startSession(o))
   ipcMain.handle('session:stop', stopSession)
   ipcMain.handle('session:mmr', (_e, mode: unknown, mmr: unknown) => {
     const next = current && addMmrPoint(current, mode, mmr, Date.now())

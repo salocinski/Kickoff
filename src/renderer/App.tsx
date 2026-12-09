@@ -3,6 +3,7 @@ import type { AppState } from '../shared'
 import type { MatchRecord, Session, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
 import { mmrSummary, rankInfo, RANK_MODES, type RankMode } from '../core/ranks'
+import { mateMatches, memberArchive, teamArchiveOf, teamMatches } from '../core/group'
 import { computeStats, computeStatsByMode, inPeriod, type ModeAgg, type Period } from '../core/stats'
 import { activeSeason, currentSeason, inSeason, seasonRange, sortSeasons, type Season } from '../core/seasons'
 
@@ -11,7 +12,7 @@ const initials = (n: string) => (n.trim().slice(0, 2) || '?').toUpperCase()
 
 const pct = (x: number) => Math.round(x * 100) + ' %'
 const f1 = (x: number) => x.toFixed(1)
-type View = 'session' | 'history' | 'total' | 'seasons'
+type View = 'session' | 'history' | 'total' | 'seasons' | 'teams'
 
 function Cells({ items }: { items: [string, string][] }) {
   return (
@@ -199,6 +200,71 @@ function RankPanel({ s }: { s: Session }) {
   )
 }
 
+// shortcut: liste des modes proposés au démarrage (ceux connus de la table des noms) ; un mode inconnu reste « Tous les modes »
+const START_MODES = [0, 10, 11, 13, 12, 1, 2, 3]
+
+/** Démarrage : session solo ou de groupe, mode de jeu joué, coéquipiers (profils existants, 2 au plus) et nom d'équipe. */
+function StartForm({ st }: { st: AppState }) {
+  const k = window.kickoff
+  const others = st.profiles.filter((p) => p.id !== st.activeProfileId)
+  const [group, setGroup] = useState(false)
+  const [playlist, setPlaylist] = useState(0)
+  const [mates, setMates] = useState<string[]>([])
+  const [team, setTeam] = useState('')
+  const toggle = (id: string) => setMates((m) => (m.includes(id) ? m.filter((x) => x !== id) : m.length < 2 ? [...m, id] : m))
+  return (
+    <>
+      <p className="muted">Profil suivi : <b>{st.playerName}</b>. Choisissez le type de session puis démarrez.</p>
+      <div className="pills">
+        <button className={group ? 'pill' : 'pill on'} onClick={() => setGroup(false)}>Solo</button>
+        <button className={group ? 'pill on' : 'pill'} onClick={() => setGroup(true)}>Groupe</button>
+      </div>
+      <div className="opts">
+        <label>Mode de jeu{' '}
+          <select className="sel" value={playlist} onChange={(e) => setPlaylist(Number(e.target.value))} aria-label="Mode de jeu">
+            {START_MODES.map((id) => <option key={id} value={id}>{id === 0 ? 'Tous les modes' : playlistName(id)}</option>)}
+          </select>
+        </label>
+        {playlist !== 0 && <small className="muted">Les matchs d'un autre mode ne seront pas enregistrés.</small>}
+      </div>
+      {group && (others.length === 0 ? (
+        <p className="muted">Créez d'abord le profil de votre coéquipier (bouton + de la barre latérale).</p>
+      ) : (
+        <div className="opts">
+          <span>Coéquipiers (2 au plus)</span>
+          {others.map((p) => (
+            <label key={p.id} className="chk"><input type="checkbox" checked={mates.includes(p.id)} onChange={() => toggle(p.id)} /> {p.name}</label>
+          ))}
+          <input aria-label="Nom de l'équipe" placeholder="Nom de l'équipe (facultatif)" maxLength={64} value={team} onChange={(e) => setTeam(e.target.value)} />
+        </div>
+      ))}
+      <button className="btn" disabled={group && mates.length === 0} onClick={() => k.startSession({ playlist, ...(group ? { mateIds: mates, team } : {}) })}>Démarrer la session</button>
+    </>
+  )
+}
+
+/** Session de groupe : même explorateur, vu par joueur ou par équipe (stats additionnées). */
+function GroupExplorer({ st }: { st: AppState }) {
+  const s = st.current!
+  const g = s.group!
+  const [who, setWho] = useState('*') // '*' = équipe, '' = moi, sinon pseudo du coéquipier
+  const pastTeam = st.history.filter((x) => x.group?.name === g.name).flatMap((x) => x.matches)
+  const v =
+    who === '*' ? { session: teamMatches(s.matches), past: teamMatches(pastTeam), archive: teamArchiveOf(st.teamArchive, g.name, st.playerName) }
+    : who === '' ? { session: s.matches, past: pastMatches(st), archive: st.archive }
+    : { session: mateMatches(s.matches, who), past: mateMatches(pastTeam, who), archive: memberArchive(st.teamArchive, g.name, who) }
+  const tabs: [string, string][] = [['*', 'Équipe'], ['', st.playerName], ...g.mates.map((m): [string, string] => [m, m])]
+  return (
+    <>
+      <p className="muted">Groupe <b>{g.name}</b></p>
+      <div className="pills">
+        {tabs.map(([k, label]) => <button key={k} className={k === who ? 'pill on' : 'pill'} onClick={() => setWho(k)}>{label}</button>)}
+      </div>
+      <Explorer key={who} session={v.session} past={v.past} seasons={st.seasons} archive={v.archive} side={<Bilan matches={s.matches} />} />
+    </>
+  )
+}
+
 function SessionView({ st }: { st: AppState }) {
   const k = window.kickoff
   if (!st.current) {
@@ -209,8 +275,7 @@ function SessionView({ st }: { st: AppState }) {
         <section className="glass start">
           {st.activeProfileId ? (
             <>
-              <p className="muted">Profil suivi : <b>{st.playerName}</b>. Démarrez la session quand vous êtes prêt.</p>
-              <button className="btn" onClick={() => k.startSession()}>Démarrer la session</button>
+              <StartForm st={st} />
             </>
           ) : (
             <>
@@ -225,10 +290,10 @@ function SessionView({ st }: { st: AppState }) {
   return (
     <>
       <header className="top">
-        <h2>Session en cours <span>· {st.playerName}</span></h2>
+        <h2>Session en cours <span>· {st.playerName}{st.current.playlist ? ' · ' + playlistName(st.current.playlist) : ''}</span></h2>
         <button className="btn" onClick={() => k.stopSession()}>Arrêter</button>
       </header>
-      <Explorer session={st.current.matches} past={pastMatches(st)} seasons={st.seasons} archive={st.archive} side={<Bilan matches={st.current.matches} />} />
+      {st.current.group ? <GroupExplorer st={st} /> : <Explorer session={st.current.matches} past={pastMatches(st)} seasons={st.seasons} archive={st.archive} side={<Bilan matches={st.current.matches} />} />}
       <RankPanel s={st.current} />
     </>
   )
@@ -359,7 +424,7 @@ function HistoryView({ st }: { st: AppState }) {
           return (
             <div className="hrow" key={s.id}>
               <div className="line">
-                <span>{new Date(s.startedAt).toLocaleString('fr-FR')} — {m.matches} matchs</span>
+                <span>{new Date(s.startedAt).toLocaleString('fr-FR')} — {m.matches} matchs{s.group ? ' · ' + s.group.name : ''}</span>
                 <b>{m.wins} V / {m.losses} D · {pct(m.winRate)}</b>
               </div>
               <small className="avgs">
@@ -372,6 +437,43 @@ function HistoryView({ st }: { st: AppState }) {
           )
         })}
       </section>
+    </>
+  )
+}
+
+/** Équipes : pour chaque nom d'équipe, stats d'équipe et de chaque joueur (sessions en détail + saisons clôturées). */
+function TeamsView({ st }: { st: AppState }) {
+  const ta = st.teamArchive
+  const sessions = [...st.history, ...(st.current ? [st.current] : [])].filter((s) => s.group)
+  const names = [...new Set([...sessions.map((s) => s.group!.name), ...Object.values(ta).flatMap((t) => Object.keys(t))])]
+  const flat = (r: Record<string, ModeAgg[]>) => Object.values(r).flat()
+  return (
+    <>
+      <header className="top"><h2>Équipes</h2></header>
+      {names.length === 0 && <section className="glass"><p className="muted">Aucune session de groupe. Choisissez « Groupe » au démarrage d'une session.</p></section>}
+      {names.map((name) => {
+        const ss = sessions.filter((s) => s.group!.name === name)
+        const ms = ss.flatMap((s) => s.matches)
+        const mates = [...new Set([...ss.flatMap((s) => s.group!.mates), ...Object.values(ta).flatMap((t) => Object.keys(t[name] ?? {}))])].filter((n) => n !== st.playerName)
+        const team = computeStats(teamMatches(ms), flat(teamArchiveOf(ta, name, st.playerName)))
+        const rows: [string, Stats][] = [
+          [st.playerName, computeStats(ms, flat(memberArchive(ta, name, st.playerName)))],
+          ...mates.map((m): [string, Stats] => [m, computeStats(mateMatches(ms, m), flat(memberArchive(ta, name, m)))])
+        ]
+        return (
+          <section className="glass" key={name}>
+            <h3>{name}</h3>
+            <p className="muted">{team.matches} matchs · {team.wins} V / {team.losses} D · {pct(team.winRate)}</p>
+            <Cells items={perMatch(team)} />
+            {rows.map(([n, s]) => (
+              <div className="hrow" key={n}>
+                <div className="line"><span>{n}</span><b>{s.matches} matchs</b></div>
+                <small className="avgs">{f1(s.avgGoals)} buts · {f1(s.avgAssists)} passes · {f1(s.avgShots)} tirs · {pct(s.shotAccuracy)} précision · {f1(s.avgSaves)} arrêts · {Math.round(s.avgScore)} pts / match</small>
+              </div>
+            ))}
+          </section>
+        )
+      })}
     </>
   )
 }
@@ -396,7 +498,7 @@ export function App() {
   if (!st) return null
   const k = window.kickoff
   const locked = !!st.current // profils figés pendant une session
-  const nav: [View, string][] = [['session', 'Session'], ['history', 'Historique'], ['total', 'Cumul'], ['seasons', 'Saisons']]
+  const nav: [View, string][] = [['session', 'Session'], ['history', 'Historique'], ['total', 'Cumul'], ['seasons', 'Saisons'], ['teams', 'Équipes']]
 
   return (
     <div className="app">
@@ -458,6 +560,7 @@ export function App() {
         {view === 'history' && <HistoryView st={st} />}
         {view === 'total' && <TotalView st={st} />}
         {view === 'seasons' && <SeasonsView st={st} />}
+        {view === 'teams' && <TeamsView st={st} />}
       </main>
     </div>
   )

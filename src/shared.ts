@@ -2,10 +2,18 @@ import type { Session, Stats } from './core/types'
 import type { ModeAgg, ModeStats } from './core/stats'
 import type { GameStatus } from './main/gameConfig'
 import type { Season } from './core/seasons'
+import type { TeamArchive } from './core/group'
 
 export interface ProfileInfo {
   id: string
   name: string // pseudo en jeu
+}
+
+/** Options de démarrage : mode de jeu (PlaylistId, 0 = tous) et, en groupe, profils des coéquipiers et nom d'équipe. */
+export interface SessionOptions {
+  playlist?: number
+  mateIds?: string[]
+  team?: string
 }
 
 export interface AppState {
@@ -20,6 +28,7 @@ export interface AppState {
   currentByMode: ModeStats[] // session en cours, un bloc par mode joué
   history: Session[] // sessions clôturées du profil actif, plus récentes d'abord
   archive: Record<string, ModeAgg[]> // saisons clôturées du profil actif : totaux par mode (détail supprimé)
+  teamArchive: TeamArchive // sessions de groupe des saisons clôturées : totaux par équipe et par joueur
   totalStats: Stats // cumul du profil actif (y compris la session en cours)
 }
 
@@ -35,7 +44,7 @@ export interface KickoffApi {
   closeSeason(id: string): Promise<boolean> // clôture à l'instant présent et remplace ses matchs par des moyennes ; false si déjà close ou session en cours
   reopenSeason(id: string): Promise<boolean>
   removeSeason(id: string): Promise<boolean>
-  startSession(): Promise<void>
+  startSession(opts?: SessionOptions): Promise<void>
   stopSession(): Promise<void>
   setMmr(mode: '1v1' | '2v2' | '3v3', mmr: number): Promise<boolean> // MMR saisi pendant la session ; false si pas de session ou valeur invalide
   onState(cb: (s: AppState) => void): void
