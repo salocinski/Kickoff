@@ -7,6 +7,7 @@ import { mateMatches, memberArchive, teamArchiveOf, teamMatches } from '../core/
 import { compareRows, currentAndPrevious } from '../core/compare'
 import { records } from '../core/records'
 import { retrospective } from '../core/retro'
+import { bestDay, byWeekday, MIN_MATCHES } from '../core/weekday'
 import { computeStats, computeStatsByMode, goalDiff, inPeriod, type ModeAgg, type Period } from '../core/stats'
 import { activeSeason, currentSeason, inSeason, seasonRange, sortSeasons, type Season } from '../core/seasons'
 
@@ -784,19 +785,65 @@ function CompareView({ st }: { st: AppState }) {
   )
 }
 
-/** Progression : courbe du rang, records, comparaison, Historique et Cumul. */
+/** Stats par jour de la semaine, par mode. shortcut: matchs détaillés seulement (saisons compactées exclues) ; jours sous ${MIN_MATCHES} matchs grisés, jamais désignés meilleur jour. */
+function WeekdayView({ st }: { st: AppState }) {
+  const all = [...pastMatches(st), ...(st.current?.matches ?? [])]
+  const counts = new Map<number, number>()
+  all.forEach((m) => counts.set(m.playlist, (counts.get(m.playlist) ?? 0) + 1))
+  const modes = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([p]) => p)
+  const [mode, setMode] = useState<number>(ALL)
+  if (all.length === 0) return <section className="glass"><p className="muted">Aucun match enregistré : les stats par jour apparaissent après vos premiers matchs.</p></section>
+  const shown = mode === ALL || modes.includes(mode) ? mode : ALL
+  const days = byWeekday(shown === ALL ? all : all.filter((m) => m.playlist === shown))
+  const best = bestDay(days)
+  return (
+    <>
+      <div className="tabs">
+        <div>
+          {[ALL, ...modes].map((p) => (
+            <button key={p} className={p === shown ? 'tab on' : 'tab'} onClick={() => setMode(p)}>{p === ALL ? 'Tous les modes' : playlistName(p)}<i>{p === ALL ? all.length : counts.get(p)}</i></button>
+          ))}
+        </div>
+      </div>
+      <section className="glass">
+        <h3>Par jour de la semaine<span>{best ? 'Meilleur jour : ' + best.name : 'Pas encore assez de matchs'}</span></h3>
+        <table className="cmp">
+          <thead><tr><th /><th>Matchs</th><th>Victoires</th><th>Précision de tir</th><th>Points / match</th></tr></thead>
+          <tbody>
+            {days.map((d) => {
+              const n = d.stats.matches
+              return (
+                <tr key={d.day} className={n > 0 && n < MIN_MATCHES ? 'weak' : ''} title={n > 0 && n < MIN_MATCHES ? `Échantillon faible (moins de ${MIN_MATCHES} matchs)` : undefined}>
+                  <td>{best === d ? '★ ' : ''}{d.name}</td>
+                  <td>{n}</td>
+                  <td>{n ? pct(d.stats.winRate) : '—'}</td>
+                  <td>{n ? pct(d.stats.shotAccuracy) : '—'}</td>
+                  <td>{n ? f1(d.stats.avgScore) : '—'}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+        <p className="muted">★ meilleur taux de victoires parmi les jours d'au moins {MIN_MATCHES} matchs.{Object.keys(st.archive).length > 0 ? ' Les saisons clôturées et compactées n\'y figurent pas.' : ''}</p>
+      </section>
+    </>
+  )
+}
+
+/** Progression : courbe du rang, records, comparaison, jours, Historique et Cumul. */
 function ProgressView({ st }: { st: AppState }) {
-  const [tab, setTab] = useState<'rank' | 'records' | 'compare' | 'history' | 'total'>('rank')
+  const [tab, setTab] = useState<'rank' | 'records' | 'compare' | 'days' | 'history' | 'total'>('rank')
   return (
     <>
       <div className="sub">
         <button className={tab === 'rank' ? 'on' : ''} onClick={() => setTab('rank')}>Rang & MMR</button>
         <button className={tab === 'records' ? 'on' : ''} onClick={() => setTab('records')}>Records</button>
         <button className={tab === 'compare' ? 'on' : ''} onClick={() => setTab('compare')}>Comparer</button>
+        <button className={tab === 'days' ? 'on' : ''} onClick={() => setTab('days')}>Jours</button>
         <button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>Historique</button>
         <button className={tab === 'total' ? 'on' : ''} onClick={() => setTab('total')}>Cumul</button>
       </div>
-      {tab === 'rank' ? <RankCurve st={st} /> : tab === 'records' ? <RecordsView st={st} /> : tab === 'compare' ? <CompareView st={st} /> : tab === 'history' ? <HistoryView st={st} /> : <TotalView st={st} />}
+      {tab === 'rank' ? <RankCurve st={st} /> : tab === 'records' ? <RecordsView st={st} /> : tab === 'compare' ? <CompareView st={st} /> : tab === 'days' ? <WeekdayView st={st} /> : tab === 'history' ? <HistoryView st={st} /> : <TotalView st={st} />}
     </>
   )
 }
