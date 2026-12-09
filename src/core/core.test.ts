@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { computeStats } from './stats'
+import { computeStats, computeStatsByMode } from './stats'
 import { MatchTracker } from './tracker'
 import type { MatchRecord } from './types'
 
 const rec = (o: Partial<MatchRecord>): MatchRecord => ({
-  id: 'x', endedAt: 0, won: true, score: 0, goals: 0, assists: 0, shots: 0, saves: 0, ...o
+  id: 'x', endedAt: 0, won: true, score: 0, goals: 0, assists: 0, shots: 0, saves: 0, playlist: 10, ...o
+})
+
+describe('computeStatsByMode', () => {
+  it('groupe par playlist, le plus joué d’abord ; vieux enregistrements sans playlist → 0', () => {
+    const old = { ...rec({}), playlist: undefined } as unknown as MatchRecord
+    const r = computeStatsByMode([rec({ playlist: 11 }), rec({ playlist: 10 }), rec({ playlist: 10, won: false }), old])
+    expect(r.map((x) => [x.playlist, x.stats.matches])).toEqual([[10, 2], [11, 1], [0, 1]])
+    expect(computeStatsByMode([])).toEqual([])
+  })
 })
 
 describe('computeStats', () => {
@@ -29,8 +38,8 @@ describe('computeStats', () => {
   })
 })
 
-const update = (guid: string, players: object[]) =>
-  JSON.stringify({ Event: 'UpdateState', Data: { MatchGuid: guid, Players: players } })
+const update = (guid: string, players: object[], playlist?: number) =>
+  JSON.stringify({ Event: 'UpdateState', Data: { MatchGuid: guid, Players: players, Game: { PlaylistId: playlist } } })
 const ended = (guid: string, winner: number, asString = false) => {
   const d = { MatchGuid: guid, WinnerTeamNum: winner }
   return JSON.stringify({ Event: 'MatchEnded', Data: asString ? JSON.stringify(d) : d })
@@ -44,9 +53,16 @@ describe('MatchTracker', () => {
     const out: MatchRecord[] = []
     const t = new MatchTracker('moi', (m) => out.push(m), () => 42)
     t.handle(update('g1', [{ ...me, Goals: 1 }, other]))
-    t.handle(update('g1', [me, other]))
+    t.handle(update('g1', [me, other], 11))
     t.handle(ended('g1', 0))
-    expect(out).toEqual([{ id: 'g1', endedAt: 42, won: true, score: 350, goals: 2, assists: 1, shots: 5, saves: 1 }])
+    expect(out).toEqual([{ id: 'g1', endedAt: 42, won: true, score: 350, goals: 2, assists: 1, shots: 5, saves: 1, playlist: 11 }])
+  })
+  it('playlist 0 si le jeu ne l’envoie pas', () => {
+    const out: MatchRecord[] = []
+    const t = new MatchTracker('Moi', (m) => out.push(m))
+    t.handle(update('g5', [me, other]))
+    t.handle(ended('g5', 0))
+    expect(out[0].playlist).toBe(0)
   })
   it('défaite si l’autre équipe gagne ; Data en chaîne JSON acceptée', () => {
     const out: MatchRecord[] = []

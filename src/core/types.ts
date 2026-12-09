@@ -7,6 +7,7 @@ export interface MatchRecord {
   assists: number
   shots: number
   saves: number
+  playlist: number // Game.PlaylistId de l'API Stats ; 0 = inconnu
 }
 
 export interface Session {

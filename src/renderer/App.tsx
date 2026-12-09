@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { AppState } from '../shared'
 import type { Stats } from '../core/types'
+import { playlistName } from '../core/playlists'
 
 const pct = (x: number) => Math.round(x * 100) + ' %'
 const f1 = (x: number) => x.toFixed(1)
@@ -56,7 +57,18 @@ export function App() {
         {active && <span className={st.connected ? 'ok' : 'wait'}>{st.connected ? '● Jeu connecté' : '○ En attente du jeu…'}</span>}
       </section>
 
-      {active && (<><h2>Session en cours</h2><StatsGrid s={st.currentStats} /></>)}
+      {active && (
+        <>
+          <h2>Session en cours</h2>
+          {st.currentByMode.length === 0 && <p className="k">Aucun match terminé pour l'instant.</p>}
+          {st.currentByMode.map((m) => (
+            <section key={m.playlist}>
+              <h3>{playlistName(m.playlist)}</h3>
+              <StatsGrid s={m.stats} />
+            </section>
+          ))}
+        </>
+      )}
       <h2>Cumul global</h2>
       <StatsGrid s={st.totalStats} />
 

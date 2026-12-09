@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { computeStats } from '../core/stats'
+import { computeStats, computeStatsByMode } from '../core/stats'
 import { MatchTracker } from '../core/tracker'
 import type { Session } from '../core/types'
 import type { AppState } from '../shared'
@@ -23,6 +23,7 @@ function state(): AppState {
     connected,
     current,
     currentStats: computeStats(current?.matches ?? []),
+    currentByMode: computeStatsByMode(current?.matches ?? []),
     history: [...data.sessions].reverse(),
     totalStats: computeStats(all.flatMap((s) => s.matches))
   }
