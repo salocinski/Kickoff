@@ -10,11 +10,19 @@ export interface MatchRecord {
   playlist: number // Game.PlaylistId de l'API Stats ; 0 = inconnu
 }
 
+/** MMR saisi à la main (l'API Stats n'en envoie pas) ; un point par saisie, par mode classé. */
+export interface MmrPoint {
+  at: number
+  mode: '1v1' | '2v2' | '3v3'
+  mmr: number
+}
+
 export interface Session {
   id: string
   startedAt: number
   endedAt?: number
   matches: MatchRecord[]
+  mmr?: MmrPoint[]
 }
 
 export interface Stats {

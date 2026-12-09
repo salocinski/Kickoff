@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { AppState } from '../shared'
-import type { MatchRecord, Stats } from '../core/types'
+import type { MatchRecord, Session, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
+import { mmrSummary, rankInfo, RANK_MODES, type RankMode } from '../core/ranks'
 import { computeStats, computeStatsByMode, inPeriod, type ModeAgg, type Period } from '../core/stats'
 import { activeSeason, currentSeason, inSeason, seasonRange, sortSeasons, type Season } from '../core/seasons'
 
@@ -152,6 +153,52 @@ function Explorer({ session, past, seasons, archive, side, withAll, defaultPerio
   )
 }
 
+// Icônes officielles de rang (© Psyonix) : usage personnel, dépôt privé ; ne pas diffuser sans accord (voir KIC-27)
+const RANK_ICONS = import.meta.glob('./assets/ranks/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
+const rankIcon = (key: string) => RANK_ICONS[`./assets/ranks/${key}.png`]
+
+/** MMR saisi à la main (l'API Stats n'en envoie pas) : un bloc par mode, rang, division et points jusqu'aux prochains paliers. */
+function RankPanel({ s }: { s: Session }) {
+  const k = window.kickoff
+  const [mode, setMode] = useState<RankMode>('2v2')
+  const [val, setVal] = useState('')
+  const [bad, setBad] = useState(false)
+  const sum = mmrSummary(s.mmr)
+  const send = async () => {
+    const ok = val.trim() !== '' && (await k.setMmr(mode, Number(val)))
+    setBad(!ok)
+    if (ok) setVal('')
+  }
+  return (
+    <section className="glass">
+      <h3>Rang et MMR</h3>
+      <form className="mmrform" onSubmit={(e) => { e.preventDefault(); void send() }}>
+        <select className="sel" value={mode} onChange={(e) => setMode(e.target.value as RankMode)} aria-label="Mode classé">
+          {RANK_MODES.map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
+        <input type="number" min={0} max={3000} value={val} onChange={(e) => setVal(e.target.value)} placeholder={String(sum.find((x) => x.mode === mode)?.last ?? 'MMR actuel')} aria-label="MMR actuel" />
+        <button className="btn small" type="submit">Mettre à jour</button>
+      </form>
+      {bad && <small className="err">Valeur invalide : entier entre 0 et 3000.</small>}
+      {sum.length === 0 && <p className="muted">Saisissez votre MMR (affiché dans le jeu) pour suivre votre rang. Vous pouvez le mettre à jour à tout moment.</p>}
+      {sum.map((x) => {
+        const r = rankInfo(x.mode, x.last)
+        return (
+          <div className="rank" key={x.mode}>
+            <img src={rankIcon(r.icon)} alt={r.rank} />
+            <div>
+              <b>{x.mode} · {r.label}</b>
+              <span>{x.last} MMR <i className={x.delta >= 0 ? 'up' : 'down'}>{x.delta >= 0 ? '+' : ''}{x.delta}</i> <small>(début de session : {x.first})</small></span>
+              {r.nextDivision && r.nextRank && r.nextDivision.points !== r.nextRank.points && <small>Prochaine division · {r.nextDivision.label} : +{r.nextDivision.points}</small>}
+              {r.nextRank ? <small>Prochain rang · {r.nextRank.label} : +{r.nextRank.points}</small> : <small>Rang maximal atteint</small>}
+            </div>
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
 function SessionView({ st }: { st: AppState }) {
   const k = window.kickoff
   if (!st.current) {
@@ -182,6 +229,7 @@ function SessionView({ st }: { st: AppState }) {
         <button className="btn" onClick={() => k.stopSession()}>Arrêter</button>
       </header>
       <Explorer session={st.current.matches} past={pastMatches(st)} seasons={st.seasons} archive={st.archive} side={<Bilan matches={st.current.matches} />} />
+      <RankPanel s={st.current} />
     </>
   )
 }
@@ -317,6 +365,9 @@ function HistoryView({ st }: { st: AppState }) {
               <small className="avgs">
                 {f1(m.avgGoals)} buts · {f1(m.avgAssists)} passes · {f1(m.avgShots)} tirs · {pct(m.shotAccuracy)} précision · {f1(m.avgSaves)} arrêts · {Math.round(m.avgScore)} pts / match
               </small>
+              {mmrSummary(s.mmr).length > 0 && (
+                <small className="avgs">MMR : {mmrSummary(s.mmr).map((x) => `${x.mode} ${x.first} → ${x.last} (${x.delta >= 0 ? '+' : ''}${x.delta})`).join(' · ')}</small>
+              )}
             </div>
           )
         })}

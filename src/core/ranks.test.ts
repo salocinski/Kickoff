@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest'
+import { addMmrPoint, mmrSummary, RANK_MODES, rankInfo } from './ranks'
+import type { Session } from './types'
+
+const S: Session = { id: 's', startedAt: 0, matches: [] }
+
+describe('rankInfo', () => {
+  it('place un MMR sur la bonne division, bornes comprises (2v2)', () => {
+    expect(rankInfo('2v2', 472).label).toBe('Or I · Div 1')
+    expect(rankInfo('2v2', 471).label).toBe('Argent III · Div 4')
+    expect(rankInfo('2v2', 479).label).toBe('Or I · Div 2')
+  })
+  it('donne les points restants jusqu\'à la prochaine division et le prochain rang', () => {
+    const r = rankInfo('2v2', 472)
+    expect(r.icon).toBe('gold1')
+    expect(r.nextDivision).toEqual({ label: 'Or I · Div 2', points: 7 })
+    expect(r.nextRank).toEqual({ label: 'Or II', points: 61 })
+  })
+  it('en dernière division, la prochaine division est le rang suivant', () => {
+    const r = rankInfo('3v3', 517) // Or I Div 4
+    expect(r.nextDivision).toEqual({ label: 'Or II · Div 1', points: 18 })
+    expect(r.nextRank).toEqual({ label: 'Or II', points: 18 })
+  })
+  it('Supersonic Legend : plus de palier ; 1 point avant, tout est proche', () => {
+    expect(rankInfo('2v2', 1860)).toMatchObject({ icon: 'supersonic', rank: 'Supersonic Legend', nextDivision: null, nextRank: null })
+    expect(rankInfo('2v2', 3000).nextRank).toBeNull()
+    expect(rankInfo('2v2', 1859).nextRank).toEqual({ label: 'Supersonic Legend', points: 1 })
+  })
+  it('1v1 a ses propres seuils', () => {
+    expect(rankInfo('1v1', 1341).icon).toBe('supersonic')
+    expect(rankInfo('1v1', 994).label).toBe('Champion I · Div 1')
+  })
+  it('un MMR sous le plancher reste en Bronze I', () => {
+    expect(rankInfo('1v1', -500).label).toBe('Bronze I · Div 1')
+  })
+  it('les seuils sont strictement croissants (garde-fou contre une faute de saisie des données)', () => {
+    for (const m of RANK_MODES) {
+      let prev = -Infinity
+      for (let mmr = -100; mmr <= 2000; mmr++) {
+        const r = rankInfo(m, mmr)
+        const p = r.nextDivision ? mmr + r.nextDivision.points : Infinity
+        expect(p).toBeGreaterThan(mmr)
+        expect(p).toBeGreaterThanOrEqual(prev)
+        prev = Math.min(p, prev === -Infinity ? p : prev)
+      }
+    }
+  })
+})
+
+describe('addMmrPoint', () => {
+  it('arrondit et ajoute un point daté', () => {
+    expect(addMmrPoint(S, '2v2', 1042.6, 5)?.mmr).toEqual([{ at: 5, mode: '2v2', mmr: 1043 }])
+  })
+  it('refuse mode inconnu, valeur hors plage ou non numérique', () => {
+    expect(addMmrPoint(S, '4v4', 1000, 1)).toBeNull()
+    expect(addMmrPoint(S, '1v1', -1, 1)).toBeNull()
+    expect(addMmrPoint(S, '1v1', 3001, 1)).toBeNull()
+    expect(addMmrPoint(S, '1v1', '1000', 1)).toBeNull()
+    expect(addMmrPoint(S, '1v1', NaN, 1)).toBeNull()
+  })
+})
+
+describe('compactage', () => {
+  it('garde une session compactée qui porte des valeurs de MMR', async () => {
+    const { compactSeason } = await import('./profiles')
+    const m = (id: string) => ({ id, endedAt: 50, won: true, score: 1, goals: 1, assists: 0, shots: 1, saves: 0, playlist: 10 })
+    const d = { profiles: [{ id: 'p', name: 'x', sessions: [
+      { id: 'a', startedAt: 0, matches: [m('1')], mmr: [{ at: 1, mode: '1v1' as const, mmr: 900 }] },
+      { id: 'b', startedAt: 0, matches: [m('2')] }
+    ] }], activeProfileId: 'p', seasons: [{ id: 's', name: 'S', start: 0, end: 100 }] }
+    const r = compactSeason(d, 's', Infinity)
+    expect(r.profiles[0].sessions.map((s) => s.id)).toEqual(['a'])
+    expect(r.profiles[0].sessions[0].matches).toEqual([])
+  })
+})
+
+describe('mmrSummary', () => {
+  it('donne première, dernière valeur et variation par mode, dans l\'ordre 1v1/2v2/3v3', () => {
+    const s = [
+      { at: 3, mode: '3v3' as const, mmr: 900 },
+      { at: 1, mode: '2v2' as const, mmr: 1000 },
+      { at: 2, mode: '2v2' as const, mmr: 985 },
+      { at: 4, mode: '2v2' as const, mmr: 1020 }
+    ]
+    expect(mmrSummary(s)).toEqual([
+      { mode: '2v2', first: 1000, last: 1020, delta: 20, count: 3 },
+      { mode: '3v3', first: 900, last: 900, delta: 0, count: 1 }
+    ])
+    expect(mmrSummary()).toEqual([])
+  })
+})
