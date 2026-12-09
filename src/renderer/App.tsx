@@ -289,6 +289,7 @@ export function App() {
 
   return (
     <div className="app">
+      <div className="drag" />
       <nav className="side">
         <div className="logo">KICK<b>OFF</b></div>
         <div className="sec">Profils</div>

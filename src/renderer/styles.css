@@ -4,7 +4,7 @@ body { margin: 0; color: #fff; min-height: 100vh; background: linear-gradient(13
 button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 button:disabled { opacity: .45; cursor: default; }
 .app { display: flex; min-height: 100vh; }
-.side { width: 220px; flex: none; position: relative; padding: 20px; background: #00000040; border-right: 1px solid #ffffff1a; }
+.side { width: 220px; flex: none; position: relative; padding: 44px 20px 20px; background: #00000040; border-right: 1px solid #ffffff1a; }
 .logo { font-size: 26px; font-weight: 900; font-style: italic; } .logo b { color: var(--orange); }
 .sec { margin: 20px 0 10px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #9cc0ff99; }
 .bubbles { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -15,7 +15,7 @@ button:disabled { opacity: .45; cursor: default; }
 .navitem { display: block; width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 3px; border-radius: 10px; background: none; color: #ffffffb0; border-left: 3px solid transparent; }
 .navitem.on { background: #ffffff1a; color: #fff; font-weight: 700; border-left-color: var(--orange); }
 .cnx { position: absolute; left: 20px; bottom: 18px; font-size: 12px; color: var(--muted); } .cnx.ok { color: #4ade80; } .cnx.wait { color: #e0b341; }
-main { flex: 1; min-width: 0; padding: 22px 30px; }
+main { flex: 1; min-width: 0; padding: 48px 30px 22px; }
 .top { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
 .top h2 { margin: 0; flex: 1; font-size: 20px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; } .top h2 span { color: var(--orange); }
 .btn { padding: 11px 22px; border-radius: 30px; background: var(--orange); color: #1a0f2e; font-weight: 800; text-transform: uppercase; }
@@ -52,4 +52,4 @@ small { display: block; color: var(--muted); font-size: 10px; letter-spacing: 1p
 .tip:hover .tipbox, .tip:focus-within .tipbox { display: block; }
 .modal-back { position: fixed; inset: 0; background: #000a; display: grid; place-items: center; z-index: 10; }
 .modal { max-width: 520px; padding: 20px 24px; background: #151a33; } .modal h3 { margin: 0 0 10px; } .modal ol { padding-left: 20px; line-height: 1.7; }
-.modal code { background: #ffffff1a; padding: 1px 5px; border-radius: 4px; }
+.modal code { background: #ffffff1a; padding: 1px 5px; border-radius: 4px; }.drag { position: fixed; top: 0; left: 0; right: 0; height: 36px; z-index: 5; -webkit-app-region: drag; } /* zone de déplacement ; les boutons Windows restent cliquables par-dessus */

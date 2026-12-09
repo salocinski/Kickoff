@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu } from 'electron'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { computeStats, computeStatsByMode } from '../core/stats'
@@ -109,8 +109,12 @@ app.whenReady().then(() => {
   ipcMain.handle('session:start', startSession)
   ipcMain.handle('session:stop', stopSession)
 
+  Menu.setApplicationMenu(null) // pas de barre de menu (Fichier, Édition…) ; shortcut: les raccourcis des outils de dev disparaissent aussi
   win = new BrowserWindow({
     width: 900, height: 700, title: 'Kickoff',
+    // Barre de titre masquée : les boutons Windows (réduire, agrandir, fermer) restent, en surimpression sur le design
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#00000000', symbolColor: '#ffffff', height: 36 },
     webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true }
   })
   if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(process.env['ELECTRON_RENDERER_URL'])
