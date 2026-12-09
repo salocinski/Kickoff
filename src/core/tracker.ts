@@ -1,4 +1,4 @@
-import type { MatchRecord } from './types'
+import type { MatchRecord, PlayerLine } from './types'
 
 interface PlayerState {
   Name?: string
@@ -17,6 +17,9 @@ interface PlayerState {
 export class MatchTracker {
   private lastPlayer = new Map<string, PlayerState>() // MatchGuid -> dernière ligne du joueur
   private playlists = new Map<string, number>() // MatchGuid -> PlaylistId
+  private lastMates = new Map<string, PlayerState[]>() // MatchGuid -> dernières lignes des coéquipiers suivis
+  private mates = new Set<string>() // pseudos suivis (minuscules)
+  private onlyPlaylist = 0 // 0 = tous les modes
 
   constructor(
     private playerName: string,
@@ -26,6 +29,16 @@ export class MatchTracker {
 
   setPlayerName(name: string): void {
     this.playerName = name
+  }
+
+  /** Coéquipiers à suivre (session de groupe) ; vide = session solo. */
+  setMates(names: string[]): void {
+    this.mates = new Set(names.map((n) => n.trim().toLowerCase()).filter(Boolean))
+  }
+
+  /** Ne garde que les matchs de ce mode (PlaylistId) ; 0 = tous. Un match d'un autre mode est ignoré. */
+  setPlaylist(id: number): void {
+    this.onlyPlaylist = id
   }
 
   /** Reçoit le texte brut d'un message WebSocket ; un message invalide est ignoré. */
@@ -44,13 +57,19 @@ export class MatchTracker {
       const me = (data.Players as PlayerState[]).find(
         (p) => p.Name?.toLowerCase() === this.playerName.trim().toLowerCase()
       )
-      if (me) this.lastPlayer.set(guid, me)
+      if (me) {
+        this.lastPlayer.set(guid, me)
+        const mates = (data.Players as PlayerState[]).filter((p) => p !== me && p.TeamNum === me.TeamNum && this.mates.has(p.Name?.toLowerCase() ?? ''))
+        this.lastMates.set(guid, mates)
+      }
       const pid = (data.Game as { PlaylistId?: unknown } | undefined)?.PlaylistId
       if (typeof pid === 'number') this.playlists.set(guid, pid)
     } else if (msg.Event === 'MatchEnded') {
       const me = this.lastPlayer.get(guid)
       const winner = data.WinnerTeamNum
-      if (me && typeof winner === 'number' && typeof me.TeamNum === 'number') {
+      const playlist = this.playlists.get(guid) ?? 0
+      if (me && typeof winner === 'number' && typeof me.TeamNum === 'number' && (!this.onlyPlaylist || playlist === this.onlyPlaylist)) {
+        const mates: PlayerLine[] = (this.lastMates.get(guid) ?? []).map((p) => ({ name: p.Name ?? '', goals: p.Goals ?? 0, assists: p.Assists ?? 0, shots: p.Shots ?? 0, saves: p.Saves ?? 0, score: p.Score ?? 0 }))
         this.onMatch({
           id: guid,
           endedAt: this.now(),
@@ -60,13 +79,16 @@ export class MatchTracker {
           assists: me.Assists ?? 0,
           shots: me.Shots ?? 0,
           saves: me.Saves ?? 0,
-          playlist: this.playlists.get(guid) ?? 0
+          playlist,
+          ...(mates.length ? { mates } : {})
         })
       }
       this.lastPlayer.delete(guid)
+      this.lastMates.delete(guid)
       this.playlists.delete(guid)
     } else if (msg.Event === 'MatchDestroyed') {
       this.lastPlayer.delete(guid)
+      this.lastMates.delete(guid)
       this.playlists.delete(guid)
     }
   }

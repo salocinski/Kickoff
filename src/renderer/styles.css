@@ -64,3 +64,8 @@ small { display: block; color: var(--muted); font-size: 10px; letter-spacing: 1p
 .rank div { display: flex; flex-direction: column; gap: 2px; }
 .rank small, .err { color: #ffffffb0; } .err { color: #ff9b9b; }
 .rank i { font-style: normal; font-weight: 800; } .up { color: #10b981; } .down { color: #ff6b6b; }
+/* KIC-28 : sessions de groupe */
+.opts { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 12px 0; justify-content: center; }
+.opts input[type=text], .opts input:not([type]) { padding: 8px 12px; border-radius: 20px; background: #0006; border: 1px solid #ffffff22; color: inherit; }
+.chk { display: flex; gap: 6px; align-items: center; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }

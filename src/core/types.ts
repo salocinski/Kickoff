@@ -8,6 +8,23 @@ export interface MatchRecord {
   shots: number
   saves: number
   playlist: number // Game.PlaylistId de l'API Stats ; 0 = inconnu
+  mates?: PlayerLine[] // session de groupe : stats des coéquipiers suivis dans ce match
+}
+
+/** Stats d'un coéquipier suivi, dans un match. */
+export interface PlayerLine {
+  name: string
+  goals: number
+  assists: number
+  shots: number
+  saves: number
+  score: number
+}
+
+/** Session de groupe : nom de l'équipe et pseudos des coéquipiers suivis. */
+export interface Group {
+  name: string
+  mates: string[]
 }
 
 /** MMR saisi à la main (l'API Stats n'en envoie pas) ; un point par saisie, par mode classé. */
@@ -23,6 +40,8 @@ export interface Session {
   endedAt?: number
   matches: MatchRecord[]
   mmr?: MmrPoint[]
+  playlist?: number // mode de jeu choisi pour la session ; absent ou 0 = tous les modes
+  group?: Group // absent = session solo
 }
 
 export interface Stats {
