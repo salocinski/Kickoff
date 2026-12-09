@@ -7,4 +7,6 @@
 - Onglets des modes joués dans la session, détail du mode choisi, colonne « Bilan de fin de match » (score, série V/D, détail, Auto / Recalculer).
 - Filtres de période (KIC-10).
 
+Les autres propositions sont dans `archive/`.
+
 Fichier statique avec données d'exemple : ouvrir `E-detail-et-bilan.html` dans un navigateur. Les pages Historique et Cumul ne sont pas dessinées.
