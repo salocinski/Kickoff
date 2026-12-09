@@ -31,6 +31,8 @@ export interface KickoffApi {
   configureGame(): Promise<boolean> // PacketSendRate=30 dans le dossier du jeu détecté ; false si échec
   chooseGameDir(): Promise<boolean> // sélection manuelle ; false si annulé ou mauvais dossier
   addSeason(name: string, day: string): Promise<boolean> // day = AAAA-MM-JJ ; false si nom vide/pris, date invalide ou déjà utilisée
+  closeSeason(id: string): Promise<boolean> // clôture à l'instant présent ; false si déjà close
+  reopenSeason(id: string): Promise<boolean>
   removeSeason(id: string): Promise<boolean>
   startSession(): Promise<void>
   stopSession(): Promise<void>

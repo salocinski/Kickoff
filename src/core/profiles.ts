@@ -23,7 +23,7 @@ export function migrate(raw: unknown, newId: () => string): Data {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const seasons = (Array.isArray(r.seasons) ? (r.seasons as Partial<Season>[]) : [])
     .filter((s) => typeof s?.id === 'string' && typeof s?.name === 'string' && Number.isFinite(s?.start))
-    .map((s) => ({ id: s.id as string, name: s.name as string, start: s.start as number }))
+    .map((s) => ({ id: s.id as string, name: s.name as string, start: s.start as number, ...(Number.isFinite(s.end) ? { end: s.end as number } : {}) }))
   if (Array.isArray(r.profiles)) {
     const profiles = (r.profiles as Partial<Profile>[])
       .filter((p) => typeof p?.id === 'string' && typeof p?.name === 'string')

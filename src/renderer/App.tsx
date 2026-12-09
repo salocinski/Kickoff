@@ -3,7 +3,7 @@ import type { AppState } from '../shared'
 import type { MatchRecord, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
 import { computeStats, computeStatsByMode, inPeriod, type Period } from '../core/stats'
-import { currentSeason, inSeason, seasonRange, sortSeasons, type Season } from '../core/seasons'
+import { activeSeason, currentSeason, inSeason, seasonRange, sortSeasons, type Season } from '../core/seasons'
 
 const COLORS = ['#1873ff', '#ff8a1f', '#7c3aed', '#10b981', '#ec4899', '#eab308']
 const initials = (n: string) => (n.trim().slice(0, 2) || '?').toUpperCase()
@@ -260,6 +260,7 @@ function SeasonsView({ st }: { st: AppState }) {
   const [ok, setOk] = useState(true)
   const k = window.kickoff
   const all = [...pastMatches(st), ...(st.current?.matches ?? [])]
+  const active = activeSeason(st.seasons, Date.now())?.id
   return (
     <>
       <header className="top"><h2>Saisons</h2></header>
@@ -271,10 +272,12 @@ function SeasonsView({ st }: { st: AppState }) {
           return (
             <div className="hrow" key={s.id}>
               <div className="line">
-                <span>{s.name} · du {dayText(from)} {Number.isFinite(to) ? 'au ' + dayText(to - 1) : '(en cours)'}</span>
+                <span>{s.name} · du {dayText(from)} {Number.isFinite(to) ? (s.end !== undefined ? 'clôturée le ' : 'au ') + dayText(to - 1) : '(en cours)'}</span>
                 <b>{x.matches} matchs · {x.wins} V / {x.losses} D · {pct(x.winRate)} · {pct(x.shotAccuracy)} précision</b>
               </div>
               <small className="avgs">
+                {s.id === active && <><button className="link" onClick={() => { if (confirm('Clôturer la saison « ' + s.name + ' » maintenant ? Les matchs suivants n\'auront plus de saison.')) k.closeSeason(s.id) }}>Clôturer la saison</button>{' · '}</>}
+                {s.end !== undefined && <><button className="link" onClick={() => k.reopenSeason(s.id)}>Rouvrir</button>{' · '}</>}
                 <button className="link" onClick={() => { if (confirm('Supprimer la saison « ' + s.name + ' » ? Les matchs sont conservés.')) k.removeSeason(s.id) }}>Supprimer</button>
               </small>
             </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addSeason, currentSeason, inSeason, parseDay, removeSeason, seasonRange, type Season } from './seasons'
+import { activeSeason, addSeason, closeSeason, currentSeason, reopenSeason, inSeason, parseDay, removeSeason, seasonRange, type Season } from './seasons'
 import { migrate } from './profiles'
 import type { MatchRecord } from './types'
 
@@ -41,6 +41,36 @@ describe('saisons', () => {
   it('migration du fichier : saisons invalides ignorées, valides conservées', () => {
     const d = migrate({ profiles: [], seasons: [{ id: 's', name: 'S1', start: 5 }, { id: 'x' }, { id: 'y', name: 'Z', start: 'abc' }] }, () => 'i')
     expect(d.seasons).toEqual([{ id: 's', name: 'S1', start: 5 }])
+  })
+  it('clôture : la saison se ferme à cet instant, les matchs d\'après n\'ont aucune saison', () => {
+    const t = d('2026-07-01')
+    const closed = closeSeason(S, 'b', t)!
+    expect(closed.find((s) => s.id === 'b')?.end).toBe(t)
+    expect(seasonRange(closed, 'b')).toEqual([d('2026-06-01'), t])
+    const ms = [match(d('2026-06-15')), match(t - 1), match(t), match(d('2026-08-01'))]
+    expect(inSeason(ms, closed, 'b').map((m) => m.endedAt)).toEqual([d('2026-06-15'), t - 1])
+    expect(S.find((s) => s.id === 'b')?.end).toBeUndefined() // données d'origine intactes
+  })
+  it('clôture refusée : saison inconnue, déjà close, instant avant le début', () => {
+    expect(closeSeason(S, 'zz', d('2026-07-01'))).toBeNull()
+    expect(closeSeason(S, 'b', d('2026-06-01'))).toBeNull()
+    expect(closeSeason(closeSeason(S, 'b', d('2026-07-01'))!, 'b', d('2026-08-01'))).toBeNull()
+  })
+  it('fin trop tardive : la saison suivante reste prioritaire', () => {
+    const odd: Season[] = [{ id: 'a', name: 'A', start: 10, end: 50 }, { id: 'b', name: 'B', start: 20 }]
+    expect(seasonRange(odd, 'a')).toEqual([10, 20])
+  })
+  it('réouverture : retire la clôture ; saison active = dernière commencée non close', () => {
+    const t = d('2026-07-01')
+    const closed = closeSeason(S, 'b', t)!
+    expect(activeSeason(closed, d('2026-08-01'))).toBeUndefined()
+    expect(activeSeason(S, d('2026-08-01'))?.id).toBe('b')
+    expect(reopenSeason(closed, 'b')).toEqual(S)
+    expect(reopenSeason(S, 'b')).toBeNull()
+  })
+  it('migration : la clôture valide est conservée, une clôture invalide ignorée', () => {
+    const r = migrate({ profiles: [], seasons: [{ id: 'a', name: 'A', start: 5, end: 9 }, { id: 'b', name: 'B', start: 7, end: 'x' }] }, () => 'i')
+    expect(r.seasons).toEqual([{ id: 'a', name: 'A', start: 5, end: 9 }, { id: 'b', name: 'B', start: 7 }])
   })
   it('currentSeason : dernière commencée, undefined avant la première', () => {
     expect(currentSeason(S, d('2026-07-01'))?.id).toBe('b')
