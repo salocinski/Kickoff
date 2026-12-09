@@ -1,16 +1,30 @@
 import type { Session } from './types'
-import type { Season } from './seasons'
+import { seasonRange, type Season } from './seasons'
+import { aggregateByMode, mergeModeAggs, type ModeAgg } from './stats'
 
 export interface Profile {
   id: string
   name: string // pseudo en jeu
   sessions: Session[]
+  archive?: Record<string, ModeAgg[]> // id de saison clôturée → totaux par mode (le détail des matchs a été supprimé)
 }
 
 export interface Data {
   profiles: Profile[]
   activeProfileId: string // '' si aucun profil
   seasons: Season[] // communes à tous les profils
+}
+
+const NUM = ['matches', 'wins', 'goals', 'assists', 'shots', 'saves', 'score', 'playlist'] as const
+/** Archive lue du fichier : seules les entrées entièrement numériques sont gardées ; undefined si rien de valide. */
+function cleanArchive(raw: unknown): Record<string, ModeAgg[]> | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const out: Record<string, ModeAgg[]> = {}
+  for (const [id, list] of Object.entries(raw)) {
+    const ok = (Array.isArray(list) ? list : []).filter((a) => a && NUM.every((k) => Number.isFinite(a[k]))).map((a) => Object.fromEntries(NUM.map((k) => [k, a[k]])) as unknown as ModeAgg)
+    if (ok.length) out[id] = ok
+  }
+  return Object.keys(out).length ? out : undefined
 }
 
 const MAX_NAME = 64
@@ -27,7 +41,7 @@ export function migrate(raw: unknown, newId: () => string): Data {
   if (Array.isArray(r.profiles)) {
     const profiles = (r.profiles as Partial<Profile>[])
       .filter((p) => typeof p?.id === 'string' && typeof p?.name === 'string')
-      .map((p) => ({ id: p.id as string, name: p.name as string, sessions: Array.isArray(p.sessions) ? p.sessions : [] }))
+      .map((p) => ({ id: p.id as string, name: p.name as string, sessions: Array.isArray(p.sessions) ? p.sessions : [], ...(cleanArchive(p.archive) ? { archive: cleanArchive(p.archive) } : {}) }))
     const active = profiles.some((p) => p.id === r.activeProfileId) ? (r.activeProfileId as string) : (profiles[0]?.id ?? '')
     return { profiles, activeProfileId: active, seasons }
   }
@@ -69,5 +83,28 @@ export function withSession(d: Data, profileId: string, s: Session): Data {
     profiles: d.profiles.map((p) =>
       p.id !== profileId ? p : { ...p, sessions: p.sessions.some((x) => x.id === s.id) ? p.sessions.map((x) => (x.id === s.id ? s : x)) : [...p.sessions, s] }
     )
+  }
+}
+
+/**
+ * Compactage d'une saison close : dans chaque profil, ses matchs sont remplacés par des totaux par mode (ajoutés à l'archive existante).
+ * Les sessions vidées disparaissent. Irréversible ; sans effet si la saison est inconnue ou ouverte.
+ */
+export function compactSeason(d: Data, seasonId: string): Data {
+  const s = d.seasons.find((x) => x.id === seasonId)
+  const r = seasonRange(d.seasons, seasonId)
+  if (!s || s.end === undefined || !r) return d
+  const inRange = (m: { endedAt: number }) => m.endedAt >= r[0] && m.endedAt < r[1]
+  return {
+    ...d,
+    profiles: d.profiles.map((p) => {
+      const taken = p.sessions.flatMap((x) => x.matches.filter(inRange))
+      if (!taken.length) return p
+      return {
+        ...p,
+        sessions: p.sessions.map((x) => ({ ...x, matches: x.matches.filter((m) => !inRange(m)) })).filter((x) => x.matches.length > 0),
+        archive: { ...p.archive, [seasonId]: mergeModeAggs(p.archive?.[seasonId] ?? [], aggregateByMode(taken)) }
+      }
+    })
   }
 }

@@ -1,5 +1,41 @@
 import type { MatchRecord, Stats } from './types'
 
+/** Totaux exacts de matchs (les moyennes et la précision s'en déduisent) ; sert à conserver une saison sans le détail des matchs. */
+export interface Agg {
+  matches: number
+  wins: number
+  goals: number
+  assists: number
+  shots: number
+  saves: number
+  score: number
+}
+export interface ModeAgg extends Agg {
+  playlist: number
+}
+
+const ZERO: Agg = { matches: 0, wins: 0, goals: 0, assists: 0, shots: 0, saves: 0, score: 0 }
+export const mergeAgg = (a: Agg, b: Agg): Agg => ({
+  matches: a.matches + b.matches, wins: a.wins + b.wins, goals: a.goals + b.goals, assists: a.assists + b.assists,
+  shots: a.shots + b.shots, saves: a.saves + b.saves, score: a.score + b.score
+})
+export const aggregate = (matches: MatchRecord[]): Agg =>
+  matches.reduce<Agg>((a, m) => mergeAgg(a, { matches: 1, wins: m.won ? 1 : 0, goals: m.goals, assists: m.assists, shots: m.shots, saves: m.saves, score: m.score }), ZERO)
+
+/** Totaux par mode de jeu. */
+export function aggregateByMode(matches: MatchRecord[]): ModeAgg[] {
+  const groups = new Map<number, MatchRecord[]>()
+  for (const m of matches) groups.set(m.playlist ?? 0, [...(groups.get(m.playlist ?? 0) ?? []), m])
+  return [...groups].map(([playlist, ms]) => ({ playlist, ...aggregate(ms) }))
+}
+
+/** Fusionne deux listes de totaux par mode. */
+export function mergeModeAggs(a: ModeAgg[], b: ModeAgg[]): ModeAgg[] {
+  const out = new Map<number, ModeAgg>()
+  for (const x of [...a, ...b]) out.set(x.playlist, { playlist: x.playlist, ...mergeAgg(out.get(x.playlist) ?? ZERO, x) })
+  return [...out.values()]
+}
+
 export type Period = 'session' | 'day' | 'week' | 'total'
 
 /** Début de période en heure locale : minuit pour « jour », lundi minuit pour « semaine », 0 pour « total ». */
@@ -19,31 +55,30 @@ export interface ModeStats {
   stats: Stats
 }
 
-/** Stats par mode de jeu, les modes les plus joués d'abord. */
-export function computeStatsByMode(matches: MatchRecord[]): ModeStats[] {
-  const groups = new Map<number, MatchRecord[]>()
-  for (const m of matches) groups.set(m.playlist ?? 0, [...(groups.get(m.playlist ?? 0) ?? []), m])
-  return [...groups]
-    .map(([playlist, ms]) => ({ playlist, stats: computeStats(ms) }))
+/** Stats par mode de jeu (matchs + totaux archivés), les modes les plus joués d'abord. */
+export function computeStatsByMode(matches: MatchRecord[], extra: ModeAgg[] = []): ModeStats[] {
+  return mergeModeAggs(aggregateByMode(matches), extra)
+    .map((a) => ({ playlist: a.playlist, stats: statsOfAgg(a) }))
     .sort((a, b) => b.stats.matches - a.stats.matches)
 }
 
-export function computeStats(matches: MatchRecord[]): Stats {
-  const n = matches.length
-  const wins = matches.filter((m) => m.won).length
-  const goals = matches.reduce((s, m) => s + m.goals, 0)
-  const shots = matches.reduce((s, m) => s + m.shots, 0)
-  const avg = (f: (m: MatchRecord) => number) => (n ? matches.reduce((s, m) => s + f(m), 0) / n : 0)
+export function statsOfAgg(a: Agg): Stats {
+  const n = a.matches
+  const avg = (total: number) => (n ? total / n : 0)
   return {
     matches: n,
-    wins,
-    losses: n - wins,
-    winRate: n ? wins / n : 0,
-    avgGoals: avg((m) => m.goals),
-    avgAssists: avg((m) => m.assists),
-    avgShots: avg((m) => m.shots),
-    avgSaves: avg((m) => m.saves),
-    shotAccuracy: shots ? goals / shots : 0,
-    avgScore: avg((m) => m.score)
+    wins: a.wins,
+    losses: n - a.wins,
+    winRate: n ? a.wins / n : 0,
+    avgGoals: avg(a.goals),
+    avgAssists: avg(a.assists),
+    avgShots: avg(a.shots),
+    avgSaves: avg(a.saves),
+    shotAccuracy: a.shots ? a.goals / a.shots : 0,
+    avgScore: avg(a.score)
   }
 }
+
+/** Stats des matchs, plus d'éventuels totaux archivés (saisons clôturées). */
+export const computeStats = (matches: MatchRecord[], extra: Agg[] = []): Stats =>
+  statsOfAgg(extra.reduce(mergeAgg, aggregate(matches)))

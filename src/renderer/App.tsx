@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { AppState } from '../shared'
 import type { MatchRecord, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
-import { computeStats, computeStatsByMode, inPeriod, type Period } from '../core/stats'
+import { computeStats, computeStatsByMode, inPeriod, type ModeAgg, type Period } from '../core/stats'
 import { activeSeason, currentSeason, inSeason, seasonRange, sortSeasons, type Season } from '../core/seasons'
 
 const COLORS = ['#1873ff', '#ff8a1f', '#7c3aed', '#10b981', '#ec4899', '#eab308']
@@ -96,10 +96,11 @@ const PERIODS: [Period, string][] = [['session', 'Session'], ['day', 'Jour'], ['
 const pastMatches = (st: AppState): MatchRecord[] => st.history.flatMap((s) => s.matches)
 
 /** Onglets par mode + filtre de période ; `session` = matchs de la session en cours (null si aucune). */
-function Explorer({ session, past, seasons, side, withAll, defaultPeriod = 'session' }: {
+function Explorer({ session, past, seasons, archive, side, withAll, defaultPeriod = 'session' }: {
   session: MatchRecord[] | null
   past: MatchRecord[]
   seasons: Season[]
+  archive: Record<string, ModeAgg[]> // saisons clôturées : totaux par mode (comptent dans Total et Saison)
   side?: ReactNode
   withAll?: boolean
   defaultPeriod?: Period
@@ -113,7 +114,9 @@ function Explorer({ session, past, seasons, side, withAll, defaultPeriod = 'sess
   const sid = bySeason.some((s) => s.id === seasonId) ? seasonId : (currentSeason(seasons, Date.now()) ?? bySeason[0])?.id ?? ''
   const all = [...past, ...(session ?? [])]
   const ms = p === 'session' ? (session ?? []) : p === 'season' ? inSeason(all, seasons, sid) : inPeriod(all, p, Date.now())
-  const tabs = [...(withAll && ms.length ? [{ playlist: ALL, stats: computeStats(ms) }] : []), ...computeStatsByMode(ms)]
+  const extra = p === 'total' ? Object.values(archive).flat() : p === 'season' ? (archive[sid] ?? []) : []
+  const byMode = computeStatsByMode(ms, extra)
+  const tabs = [...(withAll && byMode.length ? [{ playlist: ALL, stats: computeStats(ms, extra) }] : []), ...byMode]
   const shown = tabs.find((t) => t.playlist === mode) ?? tabs[0]
 
   return (
@@ -178,7 +181,7 @@ function SessionView({ st }: { st: AppState }) {
         <h2>Session en cours <span>· {st.playerName}</span></h2>
         <button className="btn" onClick={() => k.stopSession()}>Arrêter</button>
       </header>
-      <Explorer session={st.current.matches} past={pastMatches(st)} seasons={st.seasons} side={<Bilan matches={st.current.matches} />} />
+      <Explorer session={st.current.matches} past={pastMatches(st)} seasons={st.seasons} archive={st.archive} side={<Bilan matches={st.current.matches} />} />
     </>
   )
 }
@@ -268,15 +271,15 @@ function SeasonsView({ st }: { st: AppState }) {
         {st.seasons.length === 0 && <p className="muted">Aucune saison. Ajoutez la première : elle commence à la date choisie et se termine au début de la suivante.</p>}
         {sortSeasons(st.seasons).reverse().map((s) => {
           const [from, to] = seasonRange(st.seasons, s.id)!
-          const x = computeStats(inSeason(all, st.seasons, s.id))
+          const x = computeStats(inSeason(all, st.seasons, s.id), st.archive[s.id] ?? [])
           return (
             <div className="hrow" key={s.id}>
               <div className="line">
-                <span>{s.name} · du {dayText(from)} {Number.isFinite(to) ? (s.end !== undefined ? 'clôturée le ' : 'au ') + dayText(to - 1) : '(en cours)'}</span>
+                <span>{s.name} · du {dayText(from)} {Number.isFinite(to) ? (s.end !== undefined ? 'clôturée le ' : 'au ') + dayText(to - 1) : '(en cours)'}{st.archive[s.id] && ' · moyennes uniquement'}</span>
                 <b>{x.matches} matchs · {x.wins} V / {x.losses} D · {pct(x.winRate)} · {pct(x.shotAccuracy)} précision</b>
               </div>
               <small className="avgs">
-                {s.id === active && <><button className="link" onClick={() => { if (confirm('Clôturer la saison « ' + s.name + ' » maintenant ? Les matchs suivants n\'auront plus de saison.')) k.closeSeason(s.id) }}>Clôturer la saison</button>{' · '}</>}
+                {s.id === active && <><button className="link" disabled={!!st.current} title={st.current ? 'Arrêtez la session en cours pour clôturer la saison' : undefined} onClick={() => { if (confirm('Clôturer la saison « ' + s.name + ' » maintenant ?\n\nLe détail des matchs de cette saison sera remplacé par les moyennes (irréversible). Une copie du fichier de données est conservée.')) k.closeSeason(s.id) }}>Clôturer la saison</button>{' · '}</>}
                 {s.end !== undefined && <><button className="link" onClick={() => k.reopenSeason(s.id)}>Rouvrir</button>{' · '}</>}
                 <button className="link" onClick={() => { if (confirm('Supprimer la saison « ' + s.name + ' » ? Les matchs sont conservés.')) k.removeSeason(s.id) }}>Supprimer</button>
               </small>
@@ -326,7 +329,7 @@ function TotalView({ st }: { st: AppState }) {
   return (
     <>
       <header className="top"><h2>Cumul</h2></header>
-      <Explorer session={st.current?.matches ?? null} past={pastMatches(st)} seasons={st.seasons} withAll defaultPeriod="total" />
+      <Explorer session={st.current?.matches ?? null} past={pastMatches(st)} seasons={st.seasons} archive={st.archive} withAll defaultPeriod="total" />
     </>
   )
 }

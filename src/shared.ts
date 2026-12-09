@@ -1,5 +1,5 @@
 import type { Session, Stats } from './core/types'
-import type { ModeStats } from './core/stats'
+import type { ModeAgg, ModeStats } from './core/stats'
 import type { GameStatus } from './main/gameConfig'
 import type { Season } from './core/seasons'
 
@@ -19,6 +19,7 @@ export interface AppState {
   currentStats: Stats
   currentByMode: ModeStats[] // session en cours, un bloc par mode joué
   history: Session[] // sessions clôturées du profil actif, plus récentes d'abord
+  archive: Record<string, ModeAgg[]> // saisons clôturées du profil actif : totaux par mode (détail supprimé)
   totalStats: Stats // cumul du profil actif (y compris la session en cours)
 }
 
@@ -31,7 +32,7 @@ export interface KickoffApi {
   configureGame(): Promise<boolean> // PacketSendRate=30 dans le dossier du jeu détecté ; false si échec
   chooseGameDir(): Promise<boolean> // sélection manuelle ; false si annulé ou mauvais dossier
   addSeason(name: string, day: string): Promise<boolean> // day = AAAA-MM-JJ ; false si nom vide/pris, date invalide ou déjà utilisée
-  closeSeason(id: string): Promise<boolean> // clôture à l'instant présent ; false si déjà close
+  closeSeason(id: string): Promise<boolean> // clôture à l'instant présent et remplace ses matchs par des moyennes ; false si déjà close ou session en cours
   reopenSeason(id: string): Promise<boolean>
   removeSeason(id: string): Promise<boolean>
   startSession(): Promise<void>
