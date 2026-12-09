@@ -90,4 +90,6 @@ small { display: block; color: var(--muted); font-size: 10px; letter-spacing: 1p
 .sub button { padding: 8px 2px; background: none; color: #ffffff99; border-bottom: 2px solid transparent; } .sub button.on { color: #fff; font-weight: 700; border-bottom-color: var(--orange); }.cartouche .dots { justify-content: flex-start; margin-top: 8px; }.card.curve svg { width: 100%; height: auto; margin-top: 6px; }.diff { display: block; margin-top: 4px; font-weight: 800; }
 .diff.up { color: #4ade80; }
 .diff.down { color: #f87171; }
-.card.list .score { font-weight: 900; font-size: 16px; min-width: 64px; text-align: center; }
+.card.list .score { font-weight: 900; font-size: 16px; min-width: 64px; text-align: center; }.card.list .delta { min-width: 120px; text-align: right; font-weight: 800; }
+.card.list .delta.up { color: #4ade80; }
+.card.list .delta.down { color: #f87171; }

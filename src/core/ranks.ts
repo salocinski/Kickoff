@@ -1,4 +1,4 @@
-import type { MmrPoint, Session } from './types'
+import type { MatchRecord, MmrPoint, Session } from './types'
 
 export type RankMode = MmrPoint['mode']
 export const RANK_MODES: RankMode[] = ['1v1', '2v2', '3v3']
@@ -142,4 +142,22 @@ export function mmrSummary(points: MmrPoint[] = []): MmrSummary[] {
     const p = points.filter((x) => x.mode === mode).sort((a, b) => a.at - b.at)
     return p.length ? [{ mode, first: p[0].mmr, last: p[p.length - 1].mmr, delta: p[p.length - 1].mmr - p[0].mmr, count: p.length }] : []
   })
+}
+// shortcut: PlaylistId classés connus (10 duel, 11 doubles, 12 solo standard, 13 standard) ; les autres modes n'ont pas de variation.
+const PLAYLIST_MODE: Record<number, RankMode> = { 10: '1v1', 11: '2v2', 12: '3v3', 13: '3v3' }
+
+/** Variation de MMR par match, déduite de deux saisies consécutives du même mode : les matchs terminés entre elles
+ *  se partagent la variation ; elle est portée par le dernier d'entre eux, avec le nombre de matchs couverts (span).
+ *  Les matchs avant la première saisie ou après la dernière n'ont pas de variation. */
+export function mmrDeltas(matches: MatchRecord[], points: MmrPoint[] = []): Map<string, { delta: number; span: number }> {
+  const out = new Map<string, { delta: number; span: number }>()
+  for (const mode of RANK_MODES) {
+    const pts = points.filter((p) => p.mode === mode).sort((a, b) => a.at - b.at)
+    const ms = matches.filter((m) => PLAYLIST_MODE[m.playlist] === mode)
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const inside = ms.filter((m) => m.endedAt > pts[i].at && m.endedAt <= pts[i + 1].at).sort((a, b) => a.endedAt - b.endedAt)
+      if (inside.length) out.set(inside[inside.length - 1].id, { delta: pts[i + 1].mmr - pts[i].mmr, span: inside.length })
+    }
+  }
+  return out
 }
