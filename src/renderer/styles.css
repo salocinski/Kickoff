@@ -100,4 +100,4 @@ small { display: block; color: var(--muted); font-size: 10px; letter-spacing: 1p
 .cmp .delta.up { color: #4ade80; }
 .cmp .delta.down { color: #f87171; }
 .glass select { background: #0006; color: #fff; border: 1px solid #ffffff2a; border-radius: 20px; padding: 6px 12px; }.modal.retro { max-width: 640px; }
-.modal.retro .line { gap: 16px; }
+.modal.retro .line { gap: 16px; }.cmp tr.weak td { opacity: .55; }
