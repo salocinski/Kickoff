@@ -3,7 +3,7 @@ import logoUrl from './assets/logo.svg'
 import type { AppState } from '../shared'
 import type { MatchRecord, Session, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
-import { mmrDeltas, mmrOf, mmrSummary, rankBands, rankInfo, RANK_MODES, type RankMode } from '../core/ranks'
+import { mmrDeltas, mmrOf, mmrSuggestions, mmrSummary, rankBands, rankInfo, RANK_MODES, type RankMode } from '../core/ranks'
 import { mateMatches, memberArchive, teamArchiveOf, teamMatches } from '../core/group'
 import { compareRows, currentAndPrevious } from '../core/compare'
 import { records } from '../core/records'
@@ -164,7 +164,26 @@ const RANK_ICONS = import.meta.glob('./assets/ranks/*.png', { eager: true, query
 export const rankIcon = (key: string) => RANK_ICONS[`./assets/ranks/${key}.png`]
 
 /** MMR saisi à la main (l'API Stats n'en envoie pas) : un bloc par mode, rang, division et points jusqu'aux prochains paliers. */
-function RankPanel({ s, me }: { s: Session; me: string }) {
+/** Reprise du dernier MMR connu par mode : une proposition, un clic pour la confirmer (devient une vraie saisie).
+ *  shortcut: « Ignorer » n'est pas mémorisé (la proposition revient au prochain affichage de la page). */
+function MmrResume({ history, s, who = '' }: { history: Session[]; s: Session; who?: string }) {
+  const [skip, setSkip] = useState<string[]>([])
+  const list = mmrSuggestions(s, history, who).filter((x) => !skip.includes(x.mode))
+  if (list.length === 0) return null
+  return (
+    <section className="card resume">
+      {list.map((x) => (
+        <div className="resumerow" key={x.mode}>
+          <span>Reprendre <b>{x.mode} · {x.mmr} MMR</b>{who ? ' pour ' + who : ''} <small>(saisi le {new Date(x.at).toLocaleDateString('fr-FR')})</small> ?</span>
+          <button className="btn small" type="button" onClick={() => void window.kickoff.setMmr(x.mode, x.mmr, who || undefined)}>Reprendre</button>
+          <button className="pill" type="button" onClick={() => setSkip([...skip, x.mode])}>Ignorer</button>
+        </div>
+      ))}
+    </section>
+  )
+}
+
+function RankPanel({ s, me, history }: { s: Session; me: string; history: Session[] }) {
   const k = window.kickoff
   const [mode, setMode] = useState<RankMode>('2v2')
   const [who, setWho] = useState('') // '' = profil suivi, sinon pseudo d'un coéquipier (session de groupe)
@@ -193,6 +212,7 @@ function RankPanel({ s, me }: { s: Session; me: string }) {
         <input type="number" min={0} max={3000} value={val} onChange={(e) => setVal(e.target.value)} placeholder={String(sum.find((x) => x.mode === mode)?.last ?? 'MMR actuel')} aria-label="MMR actuel" />
         <button className="btn small" type="submit">Mettre à jour</button>
       </form>
+      {s.group && <MmrResume key={who} history={history} s={s} who={who} />}
       {bad && <small className="err">Valeur invalide : entier entre 0 et 3000.</small>}
       {sum.length === 0 && <p className="muted">Saisissez votre MMR (affiché dans le jeu) pour suivre votre rang. Vous pouvez le mettre à jour à tout moment.</p>}
       {sum.map((x) => {
@@ -332,7 +352,8 @@ function SoloSession({ st, s }: { st: AppState; s: Session }) {
           <Cells items={perMatch(stats).slice(0, 3)} />
         </div>
       </div>
-      {mmrOpen && <RankPanel s={s} me={st.playerName} />}
+      <MmrResume history={st.history} s={s} />
+      {mmrOpen && <RankPanel s={s} me={st.playerName} history={st.history} />}
       <div className="cards">
         <Bilan matches={s.matches} />
         <section className="card">
@@ -445,7 +466,7 @@ function SessionView({ st }: { st: AppState }) {
       {st.current.group ? (
         <>
           <GroupExplorer st={st} />
-          <RankPanel s={st.current} me={st.playerName} />
+          <RankPanel s={st.current} me={st.playerName} history={st.history} />
         </>
       ) : (
         <SoloSession st={st} s={st.current} />

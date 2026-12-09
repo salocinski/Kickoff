@@ -152,6 +152,20 @@ export function mmrSummary(points: MmrPoint[] = [], player = ''): MmrSummary[] {
 // shortcut: PlaylistId classés connus (10 duel, 11 doubles, 12 solo standard, 13 standard) ; les autres modes n'ont pas de variation.
 const PLAYLIST_MODE: Record<number, RankMode> = { 10: '1v1', 11: '2v2', 12: '3v3', 13: '3v3' }
 
+export interface MmrSuggestion { mode: RankMode; mmr: number; at: number }
+
+/** Reprise du dernier MMR connu : pour chaque mode concerné par la session (mode choisi, sinon modes classés déjà joués)
+ *  et sans saisie encore dans cette session, le dernier MMR saisi par ce joueur dans les sessions passées. Rien n'est écrit :
+ *  c'est une proposition à confirmer (la valeur peut être périmée si l'on a joué hors Kickoff). */
+export function mmrSuggestions(cur: Session, past: Session[], player = ''): MmrSuggestion[] {
+  const played = cur.playlist ? [PLAYLIST_MODE[cur.playlist]] : cur.matches.map((m) => PLAYLIST_MODE[m.playlist])
+  const have = new Set(mmrOf(cur.mmr, player).map((p) => p.mode))
+  return RANK_MODES.filter((mode) => played.includes(mode) && !have.has(mode)).flatMap((mode) => {
+    const last = past.flatMap((s) => mmrOf(s.mmr, player)).filter((p) => p.mode === mode).sort((a, b) => b.at - a.at)[0]
+    return last ? [{ mode, mmr: last.mmr, at: last.at }] : []
+  })
+}
+
 /** Variation de MMR par match, déduite de deux saisies consécutives du même mode : les matchs terminés entre elles
  *  se partagent la variation ; elle est portée par le dernier d'entre eux, avec le nombre de matchs couverts (span).
  *  Les matchs avant la première saisie ou après la dernière n'ont pas de variation. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMmrPoint, mmrOf, mmrSummary, RANK_MODES, rankInfo, rankBands, mmrDeltas } from './ranks'
+import { addMmrPoint, mmrOf, mmrSuggestions, mmrSummary, RANK_MODES, rankInfo, rankBands, mmrDeltas } from './ranks'
 import type { MatchRecord, Session } from './types'
 
 const S: Session = { id: 's', startedAt: 0, matches: [] }
@@ -116,6 +116,37 @@ describe('mmrSummary', () => {
     })
     it('sans saisie : aucune variation', () => {
       expect(mmrDeltas([mm('a', 1)], undefined).size).toBe(0)
+    })
+  })
+
+  // KIC-44 : reprise du dernier MMR connu au lancement d'une session
+  describe('mmrSuggestions', () => {
+    const p = (at: number, mmr: number, mode: '1v1' | '2v2' | '3v3' = '2v2', player?: string) => ({ at, mode, mmr, ...(player ? { player } : {}) })
+    const past = (mmr: ReturnType<typeof p>[]): Session => ({ ...S, id: 'p', mmr })
+    const cur = (o: Partial<Session> = {}): Session => ({ ...S, id: 'c', playlist: 11, ...o })
+    const game = (playlist: number) => ({ id: 'm' + playlist, endedAt: 1, won: true, score: 0, goals: 0, assists: 0, shots: 0, saves: 0, playlist })
+
+    it('propose la valeur la plus récente du mode choisi, pas celle des autres modes', () => {
+      const h = [past([p(10, 900), p(30, 1100), p(20, 1000), p(40, 700, '3v3')])]
+      expect(mmrSuggestions(cur(), h)).toEqual([{ mode: '2v2', mmr: 1100, at: 30 }])
+    })
+    it('rien si la session a déjà une saisie pour ce mode, ou sans historique, ou mode non classé', () => {
+      const h = [past([p(10, 900)])]
+      expect(mmrSuggestions(cur({ mmr: [p(50, 950)] }), h)).toEqual([])
+      expect(mmrSuggestions(cur(), [])).toEqual([])
+      expect(mmrSuggestions(cur({ playlist: 6 }), h)).toEqual([])
+    })
+    it('tous les modes : seulement les modes classés déjà joués dans la session', () => {
+      const h = [past([p(10, 900), p(11, 800, '1v1'), p(12, 1200, '3v3')])]
+      const c = cur({ playlist: 0, matches: [game(11), game(12), game(6)] })
+      expect(mmrSuggestions(c, h).map((x) => x.mode)).toEqual(['2v2', '3v3'])
+      expect(mmrSuggestions(cur({ playlist: 0 }), h)).toEqual([]) // aucun match joué : rien à proposer
+    })
+    it('par joueur : un coéquipier ne reprend que ses propres valeurs', () => {
+      const h = [past([p(10, 900), p(20, 1300, '2v2', 'Bob')])]
+      expect(mmrSuggestions(cur(), h).map((x) => x.mmr)).toEqual([900])
+      expect(mmrSuggestions(cur(), h, 'Bob').map((x) => x.mmr)).toEqual([1300])
+      expect(mmrSuggestions(cur(), h, 'Zed')).toEqual([])
     })
   })
 
