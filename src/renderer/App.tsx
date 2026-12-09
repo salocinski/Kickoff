@@ -178,11 +178,16 @@ function HistoryView({ st }: { st: AppState }) {
       <section className="glass">
         {st.history.length === 0 && <p className="muted">Aucune session enregistrée.</p>}
         {st.history.map((s) => {
-          const w = s.matches.filter((m) => m.won).length
+          const m = computeStats(s.matches)
           return (
-            <div className="line" key={s.id}>
-              <span>{new Date(s.startedAt).toLocaleString('fr-FR')} — {s.matches.length} matchs</span>
-              <b>{w} V / {s.matches.length - w} D</b>
+            <div className="hrow" key={s.id}>
+              <div className="line">
+                <span>{new Date(s.startedAt).toLocaleString('fr-FR')} — {m.matches} matchs</span>
+                <b>{m.wins} V / {m.losses} D · {pct(m.winRate)}</b>
+              </div>
+              <small className="avgs">
+                {f1(m.avgGoals)} buts · {f1(m.avgAssists)} passes · {f1(m.avgShots)} tirs · {pct(m.shotAccuracy)} précision · {f1(m.avgSaves)} arrêts · {Math.round(m.avgScore)} pts / match
+              </small>
             </div>
           )
         })}
