@@ -14,6 +14,8 @@ function StatsGrid({ s }: { s: Stats }) {
     ['Buts / match', f1(s.avgGoals)],
     ['Passes / match', f1(s.avgAssists)],
     ['Tirs / match', f1(s.avgShots)],
+    ['Précision de tir', pct(s.shotAccuracy)],
+    ['Arrêts / match', f1(s.avgSaves)],
     ['Points / match', f1(s.avgScore)]
   ]
   return (
