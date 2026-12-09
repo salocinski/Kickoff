@@ -1,6 +1,6 @@
 {
   "name": "kickoff",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Suivi local des statistiques de sessions Rocket League (API Stats officielle)",
   "main": "./out/main/index.js",
@@ -18,10 +18,23 @@
   "build": {
     "appId": "fr.kickoff.stats",
     "productName": "Kickoff",
-    "directories": { "output": "dist" },
-    "files": ["out/**", "package.json"],
-    "win": { "target": "nsis", "icon": "build/icon.png" },
-    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "artifactName": "Kickoff-Setup-${version}.exe" }
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "out/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Kickoff-Setup-${version}.exe"
+    }
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
