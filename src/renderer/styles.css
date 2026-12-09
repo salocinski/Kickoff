@@ -100,4 +100,13 @@ small { display: block; color: var(--muted); font-size: 10px; letter-spacing: 1p
 .cmp .delta.up { color: #4ade80; }
 .cmp .delta.down { color: #f87171; }
 .glass select { background: #0006; color: #fff; border: 1px solid #ffffff2a; border-radius: 20px; padding: 6px 12px; }.modal.retro { max-width: 640px; }
-.modal.retro .line { gap: 16px; }.cmp tr.weak td { opacity: .55; }
+.modal.retro .line { gap: 16px; }.cmp tr.weak td { opacity: .55; }.acts { display: flex; gap: 8px; align-items: center; }
+body.is-hud { min-height: 0; height: 100vh; overflow: hidden; background: #0a1030; }
+.hudwin { height: 100vh; border: 1px solid #ffffff33; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; background: linear-gradient(135deg, #0a1a3f, #1a0f2e 70%, #3a1608); }
+.hudbar { display: flex; justify-content: space-between; align-items: center; height: 24px; padding: 0 8px 0 12px; font-size: 10px; letter-spacing: 2px; color: #ffffff88; -webkit-app-region: drag; }
+.hudbar button { -webkit-app-region: no-drag; background: none; color: #ffffffaa; font-size: 12px; padding: 2px 6px; }
+.hudbody { padding: 2px 14px 10px; cursor: pointer; -webkit-app-region: no-drag; }
+.hudbody .t { display: flex; gap: 10px; align-items: center; } .hudbody img { width: 40px; height: 40px; }
+.hudbody .dots { justify-content: flex-start; margin: 6px 0 0; }
+.hudbody .mmr.sm { font-size: 18px; margin-top: 10px; }.hudbody .cells { gap: 6px; margin-top: 8px; }
+.hudbody .cell { padding: 6px 4px; } .hudbody .cell b { font-size: 16px; } .hudbody .cell small { font-size: 9px; }.hudbody .cells { grid-template-columns: repeat(3, minmax(0, 1fr)); } .hudbody .cell small { letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
