@@ -7,6 +7,8 @@ const api: KickoffApi = {
   selectProfile: (id) => ipcRenderer.invoke('profile:select', id),
   renameProfile: (id, n) => ipcRenderer.invoke('profile:rename', id, n),
   removeProfile: (id) => ipcRenderer.invoke('profile:remove', id),
+  configureGame: () => ipcRenderer.invoke('game:configure'),
+  chooseGameDir: () => ipcRenderer.invoke('game:choose'),
   startSession: () => ipcRenderer.invoke('session:start'),
   stopSession: () => ipcRenderer.invoke('session:stop'),
   onState: (cb) => { ipcRenderer.on('state', (_e, s: AppState) => cb(s)) }
