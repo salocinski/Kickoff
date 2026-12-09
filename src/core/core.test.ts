@@ -1,10 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { computeStats, computeStatsByMode } from './stats'
+import { computeStats, computeStatsByMode, inPeriod, periodStart } from './stats'
 import { MatchTracker } from './tracker'
 import type { MatchRecord } from './types'
 
 const rec = (o: Partial<MatchRecord>): MatchRecord => ({
   id: 'x', endedAt: 0, won: true, score: 0, goals: 0, assists: 0, shots: 0, saves: 0, playlist: 10, ...o
+})
+
+describe('périodes', () => {
+  const at = (y: number, mo: number, d: number, h = 12) => new Date(y, mo - 1, d, h).getTime()
+  const now = at(2026, 12, 9, 15) // mercredi
+
+  it('début : minuit pour le jour, lundi pour la semaine (dimanche → lundi précédent), 0 pour le total', () => {
+    expect(periodStart('day', now)).toBe(at(2026, 12, 9, 0))
+    expect(periodStart('week', now)).toBe(at(2026, 12, 7, 0))
+    expect(periodStart('week', at(2026, 12, 13))).toBe(at(2026, 12, 7, 0)) // dimanche
+    expect(periodStart('week', at(2026, 12, 7, 0))).toBe(at(2026, 12, 7, 0)) // lundi minuit pile
+    expect(periodStart('total', now)).toBe(0)
+  })
+  it('filtre les matchs selon la période', () => {
+    const ms = [rec({ id: 'a', endedAt: at(2026, 12, 9, 9) }), rec({ id: 'b', endedAt: at(2026, 12, 8) }), rec({ id: 'c', endedAt: at(2026, 12, 6) })]
+    expect(inPeriod(ms, 'day', now).map((m) => m.id)).toEqual(['a'])
+    expect(inPeriod(ms, 'week', now).map((m) => m.id)).toEqual(['a', 'b'])
+    expect(inPeriod(ms, 'total', now).map((m) => m.id)).toEqual(['a', 'b', 'c'])
+  })
 })
 
 describe('computeStatsByMode', () => {
