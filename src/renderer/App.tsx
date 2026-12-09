@@ -14,11 +14,11 @@ import { activeSeason, currentSeason, inSeason, seasonRange, sortSeasons, type S
 const COLORS = ['#1873ff', '#ff8a1f', '#7c3aed', '#10b981', '#ec4899', '#eab308']
 const initials = (n: string) => (n.trim().slice(0, 2) || '?').toUpperCase()
 
-const pct = (x: number) => Math.round(x * 100) + ' %'
+export const pct = (x: number) => Math.round(x * 100) + ' %'
 const f1 = (x: number) => x.toFixed(1)
 type View = 'session' | 'progress' | 'seasons' | 'teams'
 
-function Cells({ items }: { items: [string, string][] }) {
+export function Cells({ items }: { items: [string, string][] }) {
   return (
     <div className="cells">
       {items.map(([k, v]) => (
@@ -28,7 +28,7 @@ function Cells({ items }: { items: [string, string][] }) {
   )
 }
 
-const perMatch = (s: Stats): [string, string][] => [
+export const perMatch = (s: Stats): [string, string][] => [
   ['Buts / match', f1(s.avgGoals)],
   ['Passes / match', f1(s.avgAssists)],
   ['Tirs / match', f1(s.avgShots)],
@@ -160,7 +160,7 @@ function Explorer({ session, past, seasons, archive, side, withAll, defaultPerio
 
 // Icônes officielles de rang (© Psyonix) : usage personnel, dépôt privé ; ne pas diffuser sans accord (voir KIC-27)
 const RANK_ICONS = import.meta.glob('./assets/ranks/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
-const rankIcon = (key: string) => RANK_ICONS[`./assets/ranks/${key}.png`]
+export const rankIcon = (key: string) => RANK_ICONS[`./assets/ranks/${key}.png`]
 
 /** MMR saisi à la main (l'API Stats n'en envoie pas) : un bloc par mode, rang, division et points jusqu'aux prochains paliers. */
 function RankPanel({ s }: { s: Session }) {
@@ -280,7 +280,7 @@ function DeltaCell({ d }: { d?: { delta: number; span: number } }) {
   )
 }
 
-function rankOf(s: Session) {
+export function rankOf(s: Session) {
   const last = s.mmr?.[s.mmr.length - 1]
   const x = last ? mmrSummary(s.mmr).find((m) => m.mode === last.mode) : undefined
   return x ? { x, r: rankInfo(x.mode, x.last) } : null
@@ -427,7 +427,10 @@ function SessionView({ st }: { st: AppState }) {
     <>
       <header className="top">
         <h2>Session en cours <span>· {st.playerName}{st.current.playlist ? ' · ' + playlistName(st.current.playlist) : ''}</span></h2>
-        <button className="btn" onClick={() => { setRetro(st.current!.matches.length ? st.current! : null); void k.stopSession() }}>Arrêter</button>
+        <div className="acts">
+          <button className="pill" title="Petite fenêtre au premier plan (visible en jeu en plein écran fenêtré ou sans bordure)" onClick={() => void k.toggleHud()}>Mini-HUD</button>
+          <button className="btn" onClick={() => { setRetro(st.current!.matches.length ? st.current! : null); void k.stopSession() }}>Arrêter</button>
+        </div>
       </header>
       {st.current.group ? (
         <>

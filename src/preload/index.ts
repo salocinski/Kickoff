@@ -16,6 +16,8 @@ const api: KickoffApi = {
   startSession: (o) => ipcRenderer.invoke('session:start', o),
   stopSession: () => ipcRenderer.invoke('session:stop'),
   setMmr: (mode, mmr) => ipcRenderer.invoke('session:mmr', mode, mmr),
+  toggleHud: () => ipcRenderer.invoke('hud:toggle'),
+  resizeHud: (expanded) => ipcRenderer.invoke('hud:size', expanded),
   onState: (cb) => { ipcRenderer.on('state', (_e, s: AppState) => cb(s)) }
 }
 contextBridge.exposeInMainWorld('kickoff', api)

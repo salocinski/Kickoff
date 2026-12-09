@@ -18,6 +18,7 @@ let connected = false
 let ws: WebSocket | null = null
 let retry: ReturnType<typeof setTimeout> | undefined
 let win: BrowserWindow | null = null
+let hud: BrowserWindow | null = null // mini-HUD toujours au premier plan (KIC-37)
 let tracker: MatchTracker
 let game: GameStatus = { dir: null, rate: null } // état de la config du jeu (rafraîchi au démarrage et après action)
 
@@ -42,7 +43,7 @@ function state(): AppState {
     totalStats: computeStats(all.flatMap((s) => s.matches), Object.values(active()?.archive ?? {}).flat())
   }
 }
-const push = () => win?.webContents.send('state', state())
+const push = () => { win?.webContents.send('state', state()); hud?.webContents.send('state', state()) }
 
 function connect(): void {
   if (!current) return
@@ -157,6 +158,26 @@ app.whenReady().then(() => {
     return true
   })
 
+  // Mini-HUD : petite fenêtre sans bordure au premier plan ; visible par-dessus le jeu en plein écran fenêtré ou sans bordure seulement.
+  const HUD_W = 320, HUD_H = [104, 210] // replié, déplié
+  const loadPage = (w: BrowserWindow, hash = '') => {
+    if (process.env['ELECTRON_RENDERER_URL']) w.loadURL(process.env['ELECTRON_RENDERER_URL'] + hash)
+    else w.loadFile(join(__dirname, '../renderer/index.html'), hash ? { hash: hash.slice(1) } : undefined)
+  }
+  ipcMain.handle('hud:toggle', () => {
+    if (hud) { hud.close(); return false }
+    hud = new BrowserWindow({
+      width: HUD_W, height: HUD_H[0], x: 24, y: 24, useContentSize: true, title: 'Kickoff HUD',
+      frame: false, resizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true,
+      webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true }
+    })
+    hud.setAlwaysOnTop(true, 'screen-saver') // au-dessus d'une fenêtre plein écran
+    hud.on('closed', () => { hud = null })
+    loadPage(hud, '#hud')
+    return true
+  })
+  ipcMain.handle('hud:size', (_e, expanded: unknown) => { hud?.setContentSize(HUD_W, HUD_H[expanded === true ? 1 : 0]) })
+
   Menu.setApplicationMenu(null) // pas de barre de menu (Fichier, Édition…) ; shortcut: les raccourcis des outils de dev disparaissent aussi
   win = new BrowserWindow({
     width: 900, height: 700, title: 'Kickoff',
@@ -165,8 +186,8 @@ app.whenReady().then(() => {
     titleBarOverlay: { color: '#00000000', symbolColor: '#ffffff', height: 36 },
     webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true }
   })
-  if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(process.env['ELECTRON_RENDERER_URL'])
-  else win.loadFile(join(__dirname, '../renderer/index.html'))
+  win.on('closed', () => hud?.close()) // sinon le HUD garderait l'application ouverte
+  loadPage(win)
 })
 
 app.on('before-quit', stopSession)
