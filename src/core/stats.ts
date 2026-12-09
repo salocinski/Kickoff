@@ -82,3 +82,8 @@ export function statsOfAgg(a: Agg): Stats {
 /** Stats des matchs, plus d'éventuels totaux archivés (saisons clôturées). */
 export const computeStats = (matches: MatchRecord[], extra: Agg[] = []): Stats =>
   statsOfAgg(extra.reduce(mergeAgg, aggregate(matches)))
+/** Écart de buts moyen (pour − contre) sur les matchs qui ont un score ; null si aucun. shortcut: les anciens matchs et les saisons compactées n'ont pas de score, ils sont ignorés. */
+export function goalDiff(matches: MatchRecord[]): { avg: number; n: number } | null {
+  const sc = matches.filter((m) => typeof m.goalsFor === 'number' && typeof m.goalsAgainst === 'number')
+  return sc.length ? { avg: sc.reduce((a, m) => a + (m.goalsFor! - m.goalsAgainst!), 0) / sc.length, n: sc.length } : null
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeStats, computeStatsByMode, inPeriod, periodStart } from './stats'
+import { computeStats, computeStatsByMode, goalDiff, inPeriod, periodStart } from './stats'
 import { MatchTracker } from './tracker'
 import type { MatchRecord } from './types'
 
@@ -71,10 +71,35 @@ const ended = (guid: string, winner: number, asString = false) => {
   return JSON.stringify({ Event: 'MatchEnded', Data: asString ? JSON.stringify(d) : d })
 }
 
+describe('goalDiff', () => {
+  it('moyenne (pour − contre) sur les matchs avec score ; null sans score', () => {
+    expect(goalDiff([rec({ goalsFor: 3, goalsAgainst: 1 }), rec({ goalsFor: 0, goalsAgainst: 2 }), rec({})])).toEqual({ avg: 0, n: 2 })
+    expect(goalDiff([rec({ goalsFor: 4, goalsAgainst: 2 })])).toEqual({ avg: 2, n: 1 })
+    expect(goalDiff([rec({})])).toBeNull()
+    expect(goalDiff([])).toBeNull()
+  })
+})
+
 describe('MatchTracker', () => {
   const me = { Name: 'Moi', TeamNum: 0, Score: 350, Goals: 2, Assists: 1, Shots: 5, Saves: 1 }
   const other = { Name: 'Autre', TeamNum: 1, Score: 100, Goals: 0, Assists: 0, Shots: 1, Saves: 0 }
 
+  it('enregistre le score des équipes du point de vue du joueur (équipe orange)', () => {
+    const out: MatchRecord[] = []
+    const t = new MatchTracker('autre', (m) => out.push(m))
+    const teams = (b: number, o: number) => JSON.stringify({ Event: 'UpdateState', Data: { MatchGuid: 'g9', Players: [me, other], Game: { PlaylistId: 10, Teams: [{ TeamNum: 0, Score: b }, { TeamNum: 1, Score: o }] } } })
+    t.handle(teams(1, 0))
+    t.handle(teams(3, 1))
+    t.handle(ended('g9', 0))
+    expect(out[0]).toMatchObject({ won: false, goalsFor: 1, goalsAgainst: 3 })
+  })
+  it('sans score dans le flux : pas de goalsFor ni goalsAgainst', () => {
+    const out: MatchRecord[] = []
+    const t = new MatchTracker('moi', (m) => out.push(m))
+    t.handle(update('g8', [me, other], 10))
+    t.handle(ended('g8', 0))
+    expect(out[0]).not.toHaveProperty('goalsFor')
+  })
   it('enregistre une victoire avec la dernière ligne du joueur (pseudo insensible à la casse)', () => {
     const out: MatchRecord[] = []
     const t = new MatchTracker('moi', (m) => out.push(m), () => 42)
