@@ -3,7 +3,10 @@ import type { AppState, KickoffApi } from '../shared'
 
 const api: KickoffApi = {
   getState: () => ipcRenderer.invoke('state:get'),
-  setPlayerName: (n) => ipcRenderer.invoke('player:set', n),
+  addProfile: (n) => ipcRenderer.invoke('profile:add', n),
+  selectProfile: (id) => ipcRenderer.invoke('profile:select', id),
+  renameProfile: (id, n) => ipcRenderer.invoke('profile:rename', id, n),
+  removeProfile: (id) => ipcRenderer.invoke('profile:remove', id),
   startSession: () => ipcRenderer.invoke('session:start'),
   stopSession: () => ipcRenderer.invoke('session:stop'),
   onState: (cb) => { ipcRenderer.on('state', (_e, s: AppState) => cb(s)) }

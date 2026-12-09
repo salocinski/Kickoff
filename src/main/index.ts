@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { computeStats, computeStatsByMode } from '../core/stats'
 import { MatchTracker } from '../core/tracker'
+import { addProfile, removeProfile, renameProfile, selectProfile, withSession } from '../core/profiles'
 import type { Session } from '../core/types'
 import type { AppState } from '../shared'
 import { load, save, type Data } from './store'
@@ -16,15 +17,20 @@ let retry: ReturnType<typeof setTimeout> | undefined
 let win: BrowserWindow | null = null
 let tracker: MatchTracker
 
+const active = () => data.profiles.find((p) => p.id === data.activeProfileId)
+
 function state(): AppState {
-  const all = [...data.sessions, ...(current ? [current] : [])]
+  const past = active()?.sessions ?? []
+  const all = [...past, ...(current ? [current] : [])]
   return {
-    playerName: data.playerName,
+    profiles: data.profiles.map(({ id, name }) => ({ id, name })),
+    activeProfileId: data.activeProfileId,
+    playerName: active()?.name ?? '',
     connected,
     current,
     currentStats: computeStats(current?.matches ?? []),
     currentByMode: computeStatsByMode(current?.matches ?? []),
-    history: [...data.sessions].reverse(),
+    history: [...past].reverse(),
     totalStats: computeStats(all.flatMap((s) => s.matches))
   }
 }
@@ -45,7 +51,7 @@ function connect(): void {
 }
 
 function startSession(): void {
-  if (current || !data.playerName.trim()) return
+  if (current || !active()) return
   current = { id: randomUUID(), startedAt: Date.now(), matches: [] }
   connect()
   push()
@@ -57,27 +63,34 @@ function stopSession(): void {
   const s = current
   current = null
   ws?.close()
-  if (s.matches.length) data.sessions.push({ ...s, endedAt: Date.now() }) // session vide non conservée
+  if (s.matches.length) data = withSession(data, data.activeProfileId, { ...s, endedAt: Date.now() }) // session vide non conservée
   save(data)
   push()
 }
 
 app.whenReady().then(() => {
   data = load()
-  tracker = new MatchTracker(data.playerName, (m) => {
+  tracker = new MatchTracker(active()?.name ?? '', (m) => {
     if (current && !current.matches.some((x) => x.id === m.id)) {
       current.matches.push(m)
-      save({ ...data, sessions: [...data.sessions, current] }) // sauvegarde incrémentale : rien de perdu en cas de crash
+      save(withSession(data, data.activeProfileId, current)) // sauvegarde incrémentale : rien de perdu en cas de crash
       push()
     }
   })
   ipcMain.handle('state:get', state)
-  ipcMain.handle('player:set', (_e, name: unknown) => {
-    data.playerName = String(name).slice(0, 64)
-    tracker.setPlayerName(data.playerName)
+  // Profils : verrouillés pendant une session (le suivi appartient au profil actif)
+  const apply = (next: Data | null): boolean => {
+    if (current || !next) return false
+    data = next
+    tracker.setPlayerName(active()?.name ?? '')
     save(data)
     push()
-  })
+    return true
+  }
+  ipcMain.handle('profile:add', (_e, name: unknown) => apply(addProfile(data, String(name), randomUUID())))
+  ipcMain.handle('profile:select', (_e, id: unknown) => apply(selectProfile(data, String(id))))
+  ipcMain.handle('profile:rename', (_e, id: unknown, name: unknown) => apply(renameProfile(data, String(id), String(name))))
+  ipcMain.handle('profile:remove', (_e, id: unknown) => apply(removeProfile(data, String(id))))
   ipcMain.handle('session:start', startSession)
   ipcMain.handle('session:stop', stopSession)
 

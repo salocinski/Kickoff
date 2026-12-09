@@ -8,7 +8,8 @@ button:disabled { opacity: .45; cursor: default; }
 .logo { font-size: 26px; font-weight: 900; font-style: italic; } .logo b { color: var(--orange); }
 .sec { margin: 20px 0 10px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #9cc0ff99; }
 .bubbles { display: flex; flex-wrap: wrap; gap: 10px; }
-.bubble { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--blue); border: 3px solid transparent; }
+.bubble { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 16px; background: var(--blue); border: 3px solid transparent; }
+.bubble.add { background: none; border: 2px dashed #ffffff55; color: #ffffffaa; font-size: 22px; }
 .bubble.on { border-color: #fff; box-shadow: 0 0 0 4px #1873ff66; }
 .who { margin-top: 10px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .navitem { display: block; width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 3px; border-radius: 10px; background: none; color: #ffffffb0; border-left: 3px solid transparent; }
@@ -39,4 +40,8 @@ small { display: block; color: var(--muted); font-size: 10px; letter-spacing: 1p
 .result { text-align: center; border-radius: 12px; padding: 14px; font-size: 26px; font-weight: 900; letter-spacing: 3px; } .result.win { background: var(--blue); } .result.loss { background: #c26418; }
 .dots { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 4px 0 12px; }
 .dots i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-style: normal; font-weight: 800; } .dots .v { background: #22c55e; color: #04210e; } .dots .d { background: #ef4444; }
-.line { display: flex; justify-content: space-between; padding: 8px 0; border-top: 1px solid #ffffff14; color: #ffffffcc; }
+.line { display: flex; justify-content: space-between; padding: 8px 0; border-top: 1px solid #ffffff14; color: #ffffffcc; }.link { background: none; padding: 0; color: #9cc0ff; font-size: 12px; text-decoration: underline; }
+.pform { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.side .pform input { flex: 1 1 100%; min-width: 0; max-width: none; }
+.btn.small { padding: 6px 14px; font-size: 12px; }
+.err { color: #f87171; width: 100%; text-transform: none; letter-spacing: 0; }

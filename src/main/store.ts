@@ -1,22 +1,19 @@
 import { app } from 'electron'
 import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync, renameSync } from 'node:fs'
-import type { Session } from '../core/types'
+import { migrate, type Data } from '../core/profiles'
 
-export interface Data {
-  playerName: string
-  sessions: Session[]
-}
+export type { Data }
 
 // shortcut: fichier JSON (réécrit en entier), suffisant pour quelques milliers de matchs ; passer à SQLite au-delà.
 const file = () => join(app.getPath('userData'), 'kickoff-data.json')
 
 export function load(): Data {
   try {
-    const d = JSON.parse(readFileSync(file(), 'utf8'))
-    return { playerName: String(d.playerName ?? ''), sessions: Array.isArray(d.sessions) ? d.sessions : [] }
+    return migrate(JSON.parse(readFileSync(file(), 'utf8')), randomUUID)
   } catch {
-    return { playerName: '', sessions: [] }
+    return { profiles: [], activeProfileId: '' }
   }
 }
 

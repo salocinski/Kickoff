@@ -3,6 +3,9 @@ import type { AppState } from '../shared'
 import type { MatchRecord, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
 
+const COLORS = ['#1873ff', '#ff8a1f', '#7c3aed', '#10b981', '#ec4899', '#eab308']
+const initials = (n: string) => (n.trim().slice(0, 2) || '?').toUpperCase()
+
 const pct = (x: number) => Math.round(x * 100) + ' %'
 const f1 = (x: number) => x.toFixed(1)
 type View = 'session' | 'history' | 'total'
@@ -25,6 +28,19 @@ const perMatch = (s: Stats): [string, string][] => [
   ['Arrêts / match', f1(s.avgSaves)],
   ['Points / match', f1(s.avgScore)]
 ]
+
+function ProfileForm({ initial = '', onSubmit, onCancel }: { initial?: string; onSubmit: (n: string) => Promise<boolean>; onCancel?: () => void }) {
+  const [v, setV] = useState(initial)
+  const [err, setErr] = useState(false)
+  return (
+    <form className="pform" onSubmit={async (e) => { e.preventDefault(); setErr(!(await onSubmit(v))) }}>
+      <input autoFocus placeholder="Pseudo en jeu" value={v} onChange={(e) => setV(e.target.value)} />
+      <button className="btn small" type="submit" disabled={!v.trim()}>OK</button>
+      {onCancel && <button type="button" className="link" onClick={onCancel}>Annuler</button>}
+      {err && <small className="err">Pseudo invalide ou déjà utilisé</small>}
+    </form>
+  )
+}
 
 function ModeDetail({ name, s }: { name: string; s: Stats }) {
   return (
@@ -70,7 +86,7 @@ function Bilan({ matches }: { matches: MatchRecord[] }) {
   )
 }
 
-function SessionView({ st, name, setName }: { st: AppState; name: string; setName: (n: string) => void }) {
+function SessionView({ st }: { st: AppState }) {
   const k = window.kickoff
   const [mode, setMode] = useState<number | null>(null)
   if (!st.current) {
@@ -78,13 +94,17 @@ function SessionView({ st, name, setName }: { st: AppState; name: string; setNam
       <>
         <header className="top"><h2>Nouvelle session</h2></header>
         <section className="glass start">
-          <p className="muted">Saisissez votre pseudo en jeu puis démarrez la session.</p>
-          <div className="row">
-            <input placeholder="Votre pseudo en jeu" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => k.setPlayerName(name)} />
-            <button className="btn" disabled={!name.trim()} onClick={async () => { await k.setPlayerName(name); await k.startSession() }}>
-              Démarrer la session
-            </button>
-          </div>
+          {st.activeProfileId ? (
+            <>
+              <p className="muted">Profil suivi : <b>{st.playerName}</b>. Démarrez la session quand vous êtes prêt.</p>
+              <button className="btn" onClick={() => k.startSession()}>Démarrer la session</button>
+            </>
+          ) : (
+            <>
+              <p className="muted">Créez votre premier profil avec votre pseudo en jeu.</p>
+              <ProfileForm onSubmit={(n) => k.addProfile(n)} />
+            </>
+          )}
         </section>
       </>
     )
@@ -154,23 +174,63 @@ function TotalView({ st }: { st: AppState }) {
 
 export function App() {
   const [st, setSt] = useState<AppState | null>(null)
-  const [name, setName] = useState('')
   const [view, setView] = useState<View>('session')
+  const [editing, setEditing] = useState<'add' | 'rename' | null>(null)
   useEffect(() => {
-    window.kickoff.getState().then((s) => { setSt(s); setName(s.playerName) })
+    window.kickoff.getState().then(setSt)
     window.kickoff.onState(setSt)
   }, [])
   if (!st) return null
+  const k = window.kickoff
+  const locked = !!st.current // profils figés pendant une session
   const nav: [View, string][] = [['session', 'Session'], ['history', 'Historique'], ['total', 'Cumul']]
-  const initials = (st.playerName.trim().slice(0, 2) || '?').toUpperCase()
 
   return (
     <div className="app">
       <nav className="side">
         <div className="logo">KICK<b>OFF</b></div>
-        <div className="sec">Profil</div>
-        <div className="bubbles"><div className="bubble on" title={st.playerName}>{initials}</div></div>
+        <div className="sec">Profils</div>
+        <div className="bubbles">
+          {st.profiles.map((p, i) => (
+            <button
+              key={p.id}
+              className={p.id === st.activeProfileId ? 'bubble on' : 'bubble'}
+              style={{ background: COLORS[i % COLORS.length] }}
+              disabled={locked && p.id !== st.activeProfileId}
+              title={locked ? 'Arrêtez la session pour changer de profil' : p.name}
+              onClick={() => k.selectProfile(p.id)}
+            >
+              {initials(p.name)}
+            </button>
+          ))}
+          <button className="bubble add" disabled={locked} title="Nouveau profil" onClick={() => setEditing(editing === 'add' ? null : 'add')}>+</button>
+        </div>
+        {editing && (
+          <ProfileForm
+            key={editing}
+            initial={editing === 'rename' ? st.playerName : ''}
+            onCancel={() => setEditing(null)}
+            onSubmit={async (n) => {
+              const ok = editing === 'add' ? await k.addProfile(n) : await k.renameProfile(st.activeProfileId, n)
+              if (ok) setEditing(null)
+              return ok
+            }}
+          />
+        )}
         <div className="who">Suivi : <b>{st.playerName || '—'}</b></div>
+        {st.activeProfileId && (
+          <div className="who">
+            <button className="link" disabled={locked} onClick={() => setEditing('rename')}>Renommer</button>
+            {' · '}
+            <button
+              className="link"
+              disabled={locked}
+              onClick={() => { if (confirm('Supprimer le profil « ' + st.playerName + ' » et toutes ses sessions ?')) k.removeProfile(st.activeProfileId) }}
+            >
+              Supprimer
+            </button>
+          </div>
+        )}
         <div className="sec">Navigation</div>
         {nav.map(([v, label]) => (
           <button key={v} className={view === v ? 'navitem on' : 'navitem'} onClick={() => setView(v)}>{label}</button>
@@ -180,7 +240,7 @@ export function App() {
         </div>
       </nav>
       <main>
-        {view === 'session' && <SessionView st={st} name={name} setName={setName} />}
+        {view === 'session' && <SessionView st={st} />}
         {view === 'history' && <HistoryView st={st} />}
         {view === 'total' && <TotalView st={st} />}
       </main>
