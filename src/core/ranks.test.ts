@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMmrPoint, mmrSummary, RANK_MODES, rankInfo } from './ranks'
+import { addMmrPoint, mmrSummary, RANK_MODES, rankInfo, rankBands } from './ranks'
 import type { Session } from './types'
 
 const S: Session = { id: 's', startedAt: 0, matches: [] }
@@ -87,5 +87,13 @@ describe('mmrSummary', () => {
       { mode: '3v3', first: 900, last: 900, delta: 0, count: 1 }
     ])
     expect(mmrSummary()).toEqual([])
+  })
+
+  it('rankBands : rang qui contient le bas de la courbe, puis les rangs suivants jusqu\'au haut', () => {
+    const b = rankBands('2v2', 1100, 1500)
+    expect(b.map((x) => x.rank)).toEqual(['Champion I', 'Champion II', 'Champion III', 'Grand Champion I'])
+    expect(b[1].start).toBe(1195)
+    expect(rankBands('2v2', 1100, 1100)).toHaveLength(1)
+    expect(rankBands('1v1', 1400, 1500).map((x) => x.icon)).toEqual(['supersonic'])
   })
 })

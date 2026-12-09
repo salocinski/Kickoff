@@ -118,6 +118,16 @@ export function rankInfo(mode: RankMode, mmr: number): RankInfo {
   }
 }
 
+export interface RankBand { icon: string; rank: string; start: number }
+
+/** Débuts de rang (division 1, ou Supersonic Legend) utiles pour tracer une courbe entre lo et hi : le rang qui contient lo, puis ceux qui commencent avant hi. */
+export function rankBands(mode: RankMode, lo: number, hi: number): RankBand[] {
+  const starts = STEPS[mode].filter((s) => s.division <= 1)
+  let i = 0
+  while (i + 1 < starts.length && starts[i + 1].start <= lo) i++
+  return starts.slice(i).filter((s, j) => j === 0 || s.start <= hi).map((s) => ({ icon: s.icon, rank: s.rank, start: s.start }))
+}
+
 /** Ajoute une valeur de MMR (entier 0..3000) à la session ; null si le mode ou la valeur est invalide. */
 export function addMmrPoint(s: Session, mode: unknown, mmr: unknown, at: number): Session | null {
   if (!RANK_MODES.includes(mode as RankMode) || typeof mmr !== 'number' || !Number.isFinite(mmr) || mmr < 0 || mmr > 3000) return null
