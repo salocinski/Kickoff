@@ -152,6 +152,12 @@ export function mmrSummary(points: MmrPoint[] = [], player = ''): MmrSummary[] {
 // shortcut: PlaylistId classés connus (10 duel, 11 doubles, 12 solo standard, 13 standard) ; les autres modes n'ont pas de variation.
 const PLAYLIST_MODE: Record<number, RankMode> = { 10: '1v1', 11: '2v2', 12: '3v3', 13: '3v3' }
 
+/** Échelle verticale de la courbe : englobe le début du rang du MMR le plus bas et le palier au-dessus du plus haut
+ *  (marge de 15), pour que les paliers à atteindre restent visibles même avec une ou deux saisies. */
+export function rankScale(mode: RankMode, vmin: number, vmax: number): { lo: number; hi: number } {
+  return { lo: Math.min(vmin, rankBands(mode, vmin, vmin)[0]?.start ?? vmin) - 15, hi: vmax + (rankInfo(mode, vmax).nextRank?.points ?? 0) + 15 }
+}
+
 export interface MmrSuggestion { mode: RankMode; mmr: number; at: number }
 
 /** Reprise du dernier MMR connu : pour chaque mode concerné par la session (mode choisi, sinon modes classés déjà joués)

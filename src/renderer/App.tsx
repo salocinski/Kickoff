@@ -3,7 +3,7 @@ import logoUrl from './assets/logo.svg'
 import type { AppState } from '../shared'
 import type { MatchRecord, Session, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
-import { mmrDeltas, mmrOf, mmrSuggestions, mmrSummary, rankBands, rankInfo, RANK_MODES, type RankMode } from '../core/ranks'
+import { mmrDeltas, mmrOf, mmrSuggestions, mmrSummary, rankBands, rankScale, rankInfo, RANK_MODES, type RankMode } from '../core/ranks'
 import { mateMatches, memberArchive, teamArchiveOf, teamMatches } from '../core/group'
 import { compareRows, currentAndPrevious } from '../core/compare'
 import { records } from '../core/records'
@@ -673,11 +673,12 @@ function RankCurve({ st }: { st: AppState }) {
   if (modes.length === 0) return <section className="glass"><p className="muted">Aucun MMR saisi. Utilisez le bouton ↻ pendant une session pour le renseigner : la courbe se construit à chaque saisie.</p></section>
   const m = mode && modes.includes(mode) ? mode : modes[modes.length - 1]
   const pts = all.filter((p) => p.mode === m)
-  const lo = Math.min(...pts.map((p) => p.mmr)) - 15, hi = Math.max(...pts.map((p) => p.mmr)) + 15
+  const vals = pts.map((p) => p.mmr), vmin = Math.min(...vals), vmax = Math.max(...vals)
+  const { lo, hi } = rankScale(m, vmin, vmax)
   const W = 900, H = 340, X0 = 200, X1 = 880, Y0 = 20, Y1 = 320
   const yPos = (v: number) => Math.min(Math.max(Y1 - ((v - lo) / (hi - lo || 1)) * (Y1 - Y0), Y0), Y1)
   // repères trop proches (rang contenant le bas de la courbe) : on garde le plus élevé
-  const bands = rankBands(m, lo, hi).reverse().filter((b, j, a) => a.slice(0, j).every((c) => Math.abs(yPos(c.start) - yPos(b.start)) >= 28)).reverse()
+  const bands = rankBands(m, lo, hi).filter((b) => b.start >= lo).reverse().filter((b, j, a) => a.slice(0, j).every((c) => Math.abs(yPos(c.start) - yPos(b.start)) >= 28)).reverse()
   const y = (v: number) => Y1 - ((v - lo) / (hi - lo || 1)) * (Y1 - Y0)
   const x = (i: number) => (pts.length === 1 ? (X0 + X1) / 2 : X0 + (i / (pts.length - 1)) * (X1 - X0))
   const last = pts[pts.length - 1]
@@ -696,7 +697,7 @@ function RankCurve({ st }: { st: AppState }) {
             <g key={b.rank}>
               {b.start >= lo && b.start <= hi && <line x1={X0} x2={X1 + 10} y1={y(b.start)} y2={y(b.start)} stroke="#ffffff22" strokeDasharray="4 6" />}
               <image href={rankIcon(b.icon)} x={6} y={yPos(b.start) - 26} width={52} height={52} />
-              <text x={64} y={yPos(b.start) + 4} fill="#9cc0ff" fontSize={13}>{b.rank} · {b.start}</text>
+              <text x={64} y={yPos(b.start) + 4} fill="#9cc0ff" fontSize={13}>{b.rank} · {b.start}{b.start > last.mmr ? ` (+${b.start - last.mmr})` : ''}</text>
             </g>
           ))}
           {pts.length > 1 && <polyline fill="none" stroke="url(#cg)" strokeWidth={4} points={pts.map((p, i) => `${x(i)},${y(p.mmr)}`).join(' ')} />}
@@ -705,6 +706,12 @@ function RankCurve({ st }: { st: AppState }) {
               <title>{p.mmr} MMR · {new Date(p.at).toLocaleString('fr-FR')}</title>
             </circle>
           ))}
+          {pts.map((p, i) => {
+            const end = i === pts.length - 1, solo = pts.length === 1
+            return (end || i === 0) && (
+              <text key={'t' + i} x={end && !solo ? x(i) - 14 : x(i)} y={y(p.mmr) - (end ? 26 : 16)} textAnchor={end && !solo ? 'end' : 'middle'} fill="#fff" fontSize={15} fontWeight={800} stroke="#0a1030" strokeWidth={4} paintOrder="stroke">{end ? p.mmr + ' MMR' : p.mmr}</text>
+            )
+          })}
         </svg>
       </section>
     </>

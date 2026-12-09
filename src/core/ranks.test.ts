@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMmrPoint, mmrOf, mmrSuggestions, mmrSummary, RANK_MODES, rankInfo, rankBands, mmrDeltas } from './ranks'
+import { addMmrPoint, mmrOf, mmrSuggestions, mmrSummary, rankScale, RANK_MODES, rankInfo, rankBands, mmrDeltas } from './ranks'
 import type { MatchRecord, Session } from './types'
 
 const S: Session = { id: 's', startedAt: 0, matches: [] }
@@ -116,6 +116,25 @@ describe('mmrSummary', () => {
     })
     it('sans saisie : aucune variation', () => {
       expect(mmrDeltas([mm('a', 1)], undefined).size).toBe(0)
+    })
+  })
+
+  // KIC-43 : la courbe montre toujours le rang courant et le palier suivant
+  describe('rankScale', () => {
+    it('une seule saisie : englobe le début du rang et le palier suivant, avec leurs lignes', () => {
+      const { lo, hi } = rankScale('2v2', 1102, 1102) // Champion I (1075) → Champion II (1195)
+      expect(lo).toBeLessThanOrEqual(1075 - 15)
+      expect(hi).toBeGreaterThanOrEqual(1195 + 15)
+      const starts = rankBands('2v2', lo, hi).filter((b) => b.start >= lo && b.start <= hi).map((b) => b.start)
+      expect(starts).toEqual(expect.arrayContaining([1075, 1195]))
+    })
+    it('plage large : suit les saisies extrêmes', () => {
+      const { lo, hi } = rankScale('2v2', 700, 1300)
+      expect(lo).toBeLessThanOrEqual(700 - 15)
+      expect(hi).toBeGreaterThanOrEqual(1300 + 15)
+    })
+    it('Supersonic Legend : pas de palier au-dessus, marge seule', () => {
+      expect(rankScale('2v2', 1900, 1900).hi).toBe(1915)
     })
   })
 
