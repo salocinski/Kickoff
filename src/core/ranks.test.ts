@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMmrPoint, mmrSummary, RANK_MODES, rankInfo, rankBands } from './ranks'
+import { addMmrPoint, mmrSummary, RANK_MODES, rankInfo, rankBands, mmrDeltas } from './ranks'
 import type { Session } from './types'
 
 const S: Session = { id: 's', startedAt: 0, matches: [] }
@@ -95,5 +95,27 @@ describe('mmrSummary', () => {
     expect(b[1].start).toBe(1195)
     expect(rankBands('2v2', 1100, 1100)).toHaveLength(1)
     expect(rankBands('1v1', 1400, 1500).map((x) => x.icon)).toEqual(['supersonic'])
+  })
+
+  describe('mmrDeltas', () => {
+    const mm = (id: string, endedAt: number, playlist = 11) => ({ id, endedAt, won: true, score: 0, goals: 0, assists: 0, shots: 0, saves: 0, playlist })
+    const pt = (at: number, mmr: number, mode: '1v1' | '2v2' | '3v3' = '2v2') => ({ at, mode, mmr })
+
+    it('un match entre deux saisies : variation exacte ; avant la première et après la dernière : rien', () => {
+      const d = mmrDeltas([mm('a', 5), mm('b', 15), mm('c', 35)], [pt(10, 1000), pt(20, 1012), pt(30, 1000)])
+      expect([...d.entries()]).toEqual([['b', { delta: 12, span: 1 }]])
+    })
+    it('plusieurs matchs entre deux saisies : la variation est portée par le dernier, avec le nombre de matchs', () => {
+      const d = mmrDeltas([mm('a', 12), mm('b', 14), mm('c', 18)], [pt(10, 1000), pt(20, 986)])
+      expect(d.get('c')).toEqual({ delta: -14, span: 3 })
+      expect(d.has('a')).toBe(false)
+    })
+    it('par mode : une saisie 2v2 ne change pas un match 3v3 ; mode non classé ignoré', () => {
+      const d = mmrDeltas([mm('a', 15, 13), mm('b', 15, 4)], [pt(10, 1000), pt(20, 1020)])
+      expect(d.size).toBe(0)
+    })
+    it('sans saisie : aucune variation', () => {
+      expect(mmrDeltas([mm('a', 1)], undefined).size).toBe(0)
+    })
   })
 })

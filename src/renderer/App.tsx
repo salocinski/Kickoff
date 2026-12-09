@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { AppState } from '../shared'
 import type { MatchRecord, Session, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
-import { mmrSummary, rankBands, rankInfo, RANK_MODES, type RankMode } from '../core/ranks'
+import { mmrDeltas, mmrSummary, rankBands, rankInfo, RANK_MODES, type RankMode } from '../core/ranks'
 import { mateMatches, memberArchive, teamArchiveOf, teamMatches } from '../core/group'
 import { computeStats, computeStatsByMode, goalDiff, inPeriod, type ModeAgg, type Period } from '../core/stats'
 import { activeSeason, currentSeason, inSeason, seasonRange, sortSeasons, type Season } from '../core/seasons'
@@ -266,6 +266,16 @@ function GroupExplorer({ st }: { st: AppState }) {
 }
 
 /** Dernier mode saisi pour le MMR et son résumé de session. */
+/** Variation de MMR d'un match (▲/▼) ; « · N matchs » si une seule saisie couvre plusieurs matchs. */
+function DeltaCell({ d }: { d?: { delta: number; span: number } }) {
+  if (!d) return <span className="delta" />
+  return (
+    <span className={d.delta >= 0 ? 'delta up' : 'delta down'} title={d.span > 1 ? `Variation sur ${d.span} matchs (une seule saisie de MMR)` : undefined}>
+      {d.delta >= 0 ? '▲ +' : '▼ '}{d.delta}{d.span > 1 ? ` · ${d.span} matchs` : ''}
+    </span>
+  )
+}
+
 function rankOf(s: Session) {
   const last = s.mmr?.[s.mmr.length - 1]
   const x = last ? mmrSummary(s.mmr).find((m) => m.mode === last.mode) : undefined
@@ -293,6 +303,7 @@ function RankCartouche({ s, matches, onRefresh }: { s: Session; matches: MatchRe
 /** Session solo : cartouche de rang, info session, cartes (dernier match, prochain palier, saison), derniers matchs, puis l'explorateur par mode. */
 function SoloSession({ st, s }: { st: AppState; s: Session }) {
   const [mmrOpen, setMmrOpen] = useState(false)
+  const deltas = mmrDeltas(s.matches, s.mmr)
   const stats = computeStats(s.matches)
   const rk = rankOf(s)
   const season = currentSeason(st.seasons, Date.now())
@@ -337,6 +348,7 @@ function SoloSession({ st, s }: { st: AppState; s: Session }) {
               {m.goalsFor !== undefined && m.goalsAgainst !== undefined
                 ? <span className="score">{m.goalsFor} – {m.goalsAgainst}</span>
                 : <span className="muted">{m.goals} buts · {m.assists} passes · {m.saves} arrêts</span>}
+              <DeltaCell d={deltas.get(m.id)} />
               <span className="muted">{new Date(m.endedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
             </div>
           ))}
