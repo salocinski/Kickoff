@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { addMmrPoint, mmrSummary, RANK_MODES, rankInfo, rankBands, mmrDeltas } from './ranks'
-import type { Session } from './types'
+import { addMmrPoint, mmrOf, mmrSummary, RANK_MODES, rankInfo, rankBands, mmrDeltas } from './ranks'
+import type { MatchRecord, Session } from './types'
 
 const S: Session = { id: 's', startedAt: 0, matches: [] }
 
@@ -116,6 +116,38 @@ describe('mmrSummary', () => {
     })
     it('sans saisie : aucune variation', () => {
       expect(mmrDeltas([mm('a', 1)], undefined).size).toBe(0)
+    })
+  })
+
+  // KIC-42 : en session de groupe, le MMR de chaque joueur est suivi séparément
+  describe('MMR par joueur (session de groupe)', () => {
+    const G: Session = { ...S, group: { name: 'Duo', mates: ['Bob'] } }
+    const moi = addMmrPoint(G, '2v2', 1100, 10)!
+    const duo = addMmrPoint(moi, '2v2', 900, 20, 'Bob')!
+
+    it("la saisie d'un coéquipier ne modifie pas le MMR du profil suivi", () => {
+      expect(mmrSummary(duo.mmr).map((x) => x.last)).toEqual([1100]) // avant le correctif : 900
+      expect(mmrSummary(duo.mmr, 'Bob').map((x) => x.last)).toEqual([900])
+    })
+    it('chaque joueur garde sa propre première valeur et sa variation', () => {
+      const maj = addMmrPoint(addMmrPoint(duo, '2v2', 1120, 30)!, '2v2', 950, 40, 'Bob')!
+      expect(mmrSummary(maj.mmr)[0]).toMatchObject({ first: 1100, last: 1120, delta: 20 })
+      expect(mmrSummary(maj.mmr, 'Bob')[0]).toMatchObject({ first: 900, last: 950, delta: 50 })
+    })
+    it('les variations par match ne comptent que le profil suivi', () => {
+      const mt = { id: 'm', playlist: 11, endedAt: 15 } as unknown as MatchRecord
+      const d = mmrDeltas([mt], addMmrPoint(duo, '2v2', 1111, 25)!.mmr)
+      expect(d.get('m')).toEqual({ delta: 11, span: 1 })
+    })
+    it('refuse un joueur hors du groupe, ou un pseudo en session solo', () => {
+      expect(addMmrPoint(G, '2v2', 900, 20, 'Inconnu')).toBeNull()
+      expect(addMmrPoint(S, '2v2', 900, 20, 'Bob')).toBeNull()
+      expect(addMmrPoint(G, '2v2', 900, 20, 42)).toBeNull()
+    })
+    it("pseudo vide ou absent = profil suivi, sans champ player (données existantes inchangées)", () => {
+      expect(moi.mmr![0]).toEqual({ at: 10, mode: '2v2', mmr: 1100 })
+      expect(addMmrPoint(G, '2v2', 1000, 5, '')!.mmr![0].player).toBeUndefined()
+      expect(mmrOf(duo.mmr, 'Bob')).toHaveLength(1)
     })
   })
 })

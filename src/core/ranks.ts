@@ -128,18 +128,24 @@ export function rankBands(mode: RankMode, lo: number, hi: number): RankBand[] {
   return starts.slice(i).filter((s, j) => j === 0 || s.start <= hi).map((s) => ({ icon: s.icon, rank: s.rank, start: s.start }))
 }
 
-/** Ajoute une valeur de MMR (entier 0..3000) à la session ; null si le mode ou la valeur est invalide. */
-export function addMmrPoint(s: Session, mode: unknown, mmr: unknown, at: number): Session | null {
+/** Ajoute une valeur de MMR (entier 0..3000) à la session ; null si le mode ou la valeur est invalide.
+ *  `player` : pseudo d'un coéquipier de la session de groupe ; absent ou vide = profil suivi. Un autre pseudo est refusé. */
+export function addMmrPoint(s: Session, mode: unknown, mmr: unknown, at: number, player?: unknown): Session | null {
   if (!RANK_MODES.includes(mode as RankMode) || typeof mmr !== 'number' || !Number.isFinite(mmr) || mmr < 0 || mmr > 3000) return null
-  return { ...s, mmr: [...(s.mmr ?? []), { at, mode: mode as RankMode, mmr: Math.round(mmr) }] }
+  const who = player === undefined || player === null || player === '' ? undefined : player
+  if (who !== undefined && !(typeof who === 'string' && s.group?.mates.includes(who))) return null
+  return { ...s, mmr: [...(s.mmr ?? []), { at, mode: mode as RankMode, mmr: Math.round(mmr), ...(who ? { player: who as string } : {}) }] }
 }
 
 export interface MmrSummary { mode: RankMode; first: number; last: number; delta: number; count: number }
 
-/** Par mode saisi : première et dernière valeur, variation (dernière − première). */
-export function mmrSummary(points: MmrPoint[] = []): MmrSummary[] {
+/** Points d'un joueur : le profil suivi par défaut (sans `player`), ou un coéquipier désigné par son pseudo. */
+export const mmrOf = (points: MmrPoint[] = [], player = ''): MmrPoint[] => points.filter((x) => (x.player ?? '') === player)
+
+/** Par mode saisi : première et dernière valeur, variation (dernière − première). Un seul joueur à la fois (défaut : le profil suivi). */
+export function mmrSummary(points: MmrPoint[] = [], player = ''): MmrSummary[] {
   return RANK_MODES.flatMap((mode) => {
-    const p = points.filter((x) => x.mode === mode).sort((a, b) => a.at - b.at)
+    const p = mmrOf(points, player).filter((x) => x.mode === mode).sort((a, b) => a.at - b.at)
     return p.length ? [{ mode, first: p[0].mmr, last: p[p.length - 1].mmr, delta: p[p.length - 1].mmr - p[0].mmr, count: p.length }] : []
   })
 }
@@ -152,7 +158,7 @@ const PLAYLIST_MODE: Record<number, RankMode> = { 10: '1v1', 11: '2v2', 12: '3v3
 export function mmrDeltas(matches: MatchRecord[], points: MmrPoint[] = []): Map<string, { delta: number; span: number }> {
   const out = new Map<string, { delta: number; span: number }>()
   for (const mode of RANK_MODES) {
-    const pts = points.filter((p) => p.mode === mode).sort((a, b) => a.at - b.at)
+    const pts = mmrOf(points).filter((p) => p.mode === mode).sort((a, b) => a.at - b.at)
     const ms = matches.filter((m) => PLAYLIST_MODE[m.playlist] === mode)
     for (let i = 0; i + 1 < pts.length; i++) {
       const inside = ms.filter((m) => m.endedAt > pts[i].at && m.endedAt <= pts[i + 1].at).sort((a, b) => a.endedAt - b.endedAt)

@@ -3,7 +3,7 @@ import logoUrl from './assets/logo.svg'
 import type { AppState } from '../shared'
 import type { MatchRecord, Session, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
-import { mmrDeltas, mmrSummary, rankBands, rankInfo, RANK_MODES, type RankMode } from '../core/ranks'
+import { mmrDeltas, mmrOf, mmrSummary, rankBands, rankInfo, RANK_MODES, type RankMode } from '../core/ranks'
 import { mateMatches, memberArchive, teamArchiveOf, teamMatches } from '../core/group'
 import { compareRows, currentAndPrevious } from '../core/compare'
 import { records } from '../core/records'
@@ -164,20 +164,28 @@ const RANK_ICONS = import.meta.glob('./assets/ranks/*.png', { eager: true, query
 export const rankIcon = (key: string) => RANK_ICONS[`./assets/ranks/${key}.png`]
 
 /** MMR saisi à la main (l'API Stats n'en envoie pas) : un bloc par mode, rang, division et points jusqu'aux prochains paliers. */
-function RankPanel({ s }: { s: Session }) {
+function RankPanel({ s, me }: { s: Session; me: string }) {
   const k = window.kickoff
   const [mode, setMode] = useState<RankMode>('2v2')
+  const [who, setWho] = useState('') // '' = profil suivi, sinon pseudo d'un coéquipier (session de groupe)
   const [val, setVal] = useState('')
   const [bad, setBad] = useState(false)
-  const sum = mmrSummary(s.mmr)
+  const sum = mmrSummary(s.mmr, who)
   const send = async () => {
-    const ok = val.trim() !== '' && (await k.setMmr(mode, Number(val)))
+    const ok = val.trim() !== '' && (await k.setMmr(mode, Number(val), who || undefined))
     setBad(!ok)
     if (ok) setVal('')
   }
   return (
     <section className="glass">
-      <h3>Rang et MMR</h3>
+      <h3>Rang et MMR{who ? ' · ' + who : ''}</h3>
+      {s.group && (
+        <div className="pills" role="group" aria-label="Joueur">
+          {[['', me] as const, ...s.group.mates.map((m) => [m, m] as const)].map(([id, label]) => (
+            <button key={id} type="button" className={id === who ? 'pill on' : 'pill'} onClick={() => { setWho(id); setVal(''); setBad(false) }}>{label}</button>
+          ))}
+        </div>
+      )}
       <form className="mmrform" onSubmit={(e) => { e.preventDefault(); void send() }}>
         <select className="sel" value={mode} onChange={(e) => setMode(e.target.value as RankMode)} aria-label="Mode classé">
           {RANK_MODES.map((m) => <option key={m} value={m}>{m}</option>)}
@@ -282,8 +290,9 @@ function DeltaCell({ d }: { d?: { delta: number; span: number } }) {
 }
 
 export function rankOf(s: Session) {
-  const last = s.mmr?.[s.mmr.length - 1]
-  const x = last ? mmrSummary(s.mmr).find((m) => m.mode === last.mode) : undefined
+  const own = mmrOf(s.mmr)
+  const last = own[own.length - 1]
+  const x = last ? mmrSummary(own).find((m) => m.mode === last.mode) : undefined
   return x ? { x, r: rankInfo(x.mode, x.last) } : null
 }
 
@@ -323,7 +332,7 @@ function SoloSession({ st, s }: { st: AppState; s: Session }) {
           <Cells items={perMatch(stats).slice(0, 3)} />
         </div>
       </div>
-      {mmrOpen && <RankPanel s={s} />}
+      {mmrOpen && <RankPanel s={s} me={st.playerName} />}
       <div className="cards">
         <Bilan matches={s.matches} />
         <section className="card">
@@ -436,7 +445,7 @@ function SessionView({ st }: { st: AppState }) {
       {st.current.group ? (
         <>
           <GroupExplorer st={st} />
-          <RankPanel s={st.current} />
+          <RankPanel s={st.current} me={st.playerName} />
         </>
       ) : (
         <SoloSession st={st} s={st.current} />
@@ -637,7 +646,7 @@ function TotalView({ st }: { st: AppState }) {
 /** Courbe d'évolution du rang : MMR saisi, rangs officiels en repères, un point par saisie (vert = hausse, rouge = baisse). */
 function RankCurve({ st }: { st: AppState }) {
   const sessions = [...st.history, ...(st.current ? [st.current] : [])]
-  const all = sessions.flatMap((s) => s.mmr ?? []).sort((a, b) => a.at - b.at)
+  const all = sessions.flatMap((s) => mmrOf(s.mmr)).sort((a, b) => a.at - b.at)
   const modes = RANK_MODES.filter((m) => all.some((p) => p.mode === m))
   const [mode, setMode] = useState<RankMode | null>(null)
   if (modes.length === 0) return <section className="glass"><p className="muted">Aucun MMR saisi. Utilisez le bouton ↻ pendant une session pour le renseigner : la courbe se construit à chaque saisie.</p></section>
