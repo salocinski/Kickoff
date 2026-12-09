@@ -4,6 +4,7 @@ import type { MatchRecord, Session, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
 import { mmrDeltas, mmrSummary, rankBands, rankInfo, RANK_MODES, type RankMode } from '../core/ranks'
 import { mateMatches, memberArchive, teamArchiveOf, teamMatches } from '../core/group'
+import { records } from '../core/records'
 import { computeStats, computeStatsByMode, goalDiff, inPeriod, type ModeAgg, type Period } from '../core/stats'
 import { activeSeason, currentSeason, inSeason, seasonRange, sortSeasons, type Season } from '../core/seasons'
 
@@ -635,17 +636,52 @@ function RankCurve({ st }: { st: AppState }) {
   )
 }
 
-/** Progression : courbe du rang, Historique et Cumul. */
+/** Records personnels par mode : meilleur match par stat et séries. shortcut: matchs détaillés seulement (saisons compactées exclues). */
+function RecordsView({ st }: { st: AppState }) {
+  const all = [...pastMatches(st), ...(st.current?.matches ?? [])]
+  const counts = new Map<number, number>()
+  all.forEach((m) => counts.set(m.playlist, (counts.get(m.playlist) ?? 0) + 1))
+  const modes = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([p]) => p)
+  const [mode, setMode] = useState<number>(ALL)
+  if (all.length === 0) return <section className="glass"><p className="muted">Aucun match enregistré : les records apparaissent après votre premier match.</p></section>
+  const shown = mode === ALL || modes.includes(mode) ? mode : ALL
+  const r = records(shown === ALL ? all : all.filter((m) => m.playlist === shown))
+  const day = (b: { at: number } | null) => (b ? new Date(b.at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : '')
+  const best = (label: string, b: { value: number; at: number } | null): [string, string] => [`${label} · ${day(b)}`, b ? String(b.value) : '—']
+  return (
+    <>
+      <div className="tabs">
+        <div>
+          {[ALL, ...modes].map((p) => (
+            <button key={p} className={p === shown ? 'tab on' : 'tab'} onClick={() => setMode(p)}>{p === ALL ? 'Tous les modes' : playlistName(p)}<i>{p === ALL ? all.length : counts.get(p)}</i></button>
+          ))}
+        </div>
+      </div>
+      <section className="glass">
+        <h3>Records personnels<span>{r.matches} matchs</span></h3>
+        <Cells items={[
+          best('Buts (match)', r.bests.goals), best('Passes (match)', r.bests.assists), best('Tirs (match)', r.bests.shots),
+          best('Arrêts (match)', r.bests.saves), best('Points (match)', r.bests.score),
+          ['Série de victoires', String(r.winStreak)], ['Série de défaites', String(r.lossStreak)]
+        ]} />
+        {Object.keys(st.archive).length > 0 && <p className="muted">Calculés sur les matchs détaillés : les saisons clôturées et compactées n'y figurent pas.</p>}
+      </section>
+    </>
+  )
+}
+
+/** Progression : courbe du rang, records, Historique et Cumul. */
 function ProgressView({ st }: { st: AppState }) {
-  const [tab, setTab] = useState<'rank' | 'history' | 'total'>('rank')
+  const [tab, setTab] = useState<'rank' | 'records' | 'history' | 'total'>('rank')
   return (
     <>
       <div className="sub">
         <button className={tab === 'rank' ? 'on' : ''} onClick={() => setTab('rank')}>Rang & MMR</button>
+        <button className={tab === 'records' ? 'on' : ''} onClick={() => setTab('records')}>Records</button>
         <button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>Historique</button>
         <button className={tab === 'total' ? 'on' : ''} onClick={() => setTab('total')}>Cumul</button>
       </div>
-      {tab === 'rank' ? <RankCurve st={st} /> : tab === 'history' ? <HistoryView st={st} /> : <TotalView st={st} />}
+      {tab === 'rank' ? <RankCurve st={st} /> : tab === 'records' ? <RecordsView st={st} /> : tab === 'history' ? <HistoryView st={st} /> : <TotalView st={st} />}
     </>
   )
 }
