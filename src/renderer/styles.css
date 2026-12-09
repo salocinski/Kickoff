@@ -109,4 +109,4 @@ body.is-hud { min-height: 0; height: 100vh; overflow: hidden; background: #0a103
 .hudbody .t { display: flex; gap: 10px; align-items: center; } .hudbody img { width: 40px; height: 40px; }
 .hudbody .dots { justify-content: flex-start; margin: 6px 0 0; }
 .hudbody .mmr.sm { font-size: 18px; margin-top: 10px; }.hudbody .cells { gap: 6px; margin-top: 8px; }
-.hudbody .cell { padding: 6px 4px; } .hudbody .cell b { font-size: 16px; } .hudbody .cell small { font-size: 9px; }.hudbody .cells { grid-template-columns: repeat(3, minmax(0, 1fr)); } .hudbody .cell small { letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hudbody .cell { padding: 6px 4px; } .hudbody .cell b { font-size: 16px; } .hudbody .cell small { font-size: 9px; }.hudbody .cells { grid-template-columns: repeat(3, minmax(0, 1fr)); } .hudbody .cell small { letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }.rail img.logo { display: block; margin-bottom: 6px; }
