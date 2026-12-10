@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { computeStats, computeStatsByMode, goalDiff, inPeriod, periodStart } from './stats'
 import { MatchTracker } from './tracker'
-import type { MatchRecord } from './types'
+import { recentTeams } from './group'
+import type { MatchRecord, Session } from './types'
 
 const rec = (o: Partial<MatchRecord>): MatchRecord => ({
   id: 'x', endedAt: 0, won: true, score: 0, goals: 0, assists: 0, shots: 0, saves: 0, playlist: 10, ...o
@@ -132,5 +133,22 @@ describe('MatchTracker', () => {
     t.handle(update('g4', [other]))
     t.handle(ended('g4', 1))
     expect(out).toEqual([])
+  })
+})
+describe('recentTeams', () => {
+  const profiles = [{ id: 'p1', name: 'Marc' }, { id: 'p2', name: 'Lea' }]
+  const grp = (id: string, startedAt: number, name: string, mates: string[]): Session => ({ id, startedAt, matches: [], group: { name, mates } })
+  it('plus récentes d\'abord, sans doublon, jusqu\'à la limite', () => {
+    const h = [grp('a', 1, 'Duo', ['Marc']), grp('b', 3, 'Duo', ['marc']), grp('c', 2, 'Trio', ['Marc', 'Lea']), { id: 's', startedAt: 9, matches: [] } as Session]
+    expect(recentTeams(h, profiles)).toEqual([{ name: 'Duo', mateIds: ['p1'] }, { name: 'Trio', mateIds: ['p1', 'p2'] }])
+    expect(recentTeams(h, profiles, 1)).toEqual([{ name: 'Duo', mateIds: ['p1'] }])
+  })
+  it('même nom mais coéquipiers différents : deux équipes', () => {
+    const h = [grp('a', 2, 'Duo', ['Marc']), grp('b', 1, 'Duo', ['Lea'])]
+    expect(recentTeams(h, profiles).map((t) => t.mateIds)).toEqual([['p1'], ['p2']])
+  })
+  it('pseudo sans profil ignoré ; équipe sans aucun profil connu écartée', () => {
+    const h = [grp('a', 2, 'Fantome', ['Inconnu']), grp('b', 1, 'Mix', ['Inconnu', 'Lea'])]
+    expect(recentTeams(h, profiles)).toEqual([{ name: 'Mix', mateIds: ['p2'] }])
   })
 })

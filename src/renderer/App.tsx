@@ -4,7 +4,7 @@ import type { AppState } from '../shared'
 import type { MatchRecord, Session, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
 import { mmrDeltas, mmrOf, mmrSuggestions, mmrSummary, rankBands, rankDivisions, rankScale, rankInfo, RANK_MODES, sessionRankModes, TEAM_SIZE, type RankMode } from '../core/ranks'
-import { mateMatches, memberArchive, teamArchiveOf, teamMatches } from '../core/group'
+import { mateMatches, memberArchive, recentTeams, teamArchiveOf, teamMatches } from '../core/group'
 import { compareRows, currentAndPrevious } from '../core/compare'
 import { records } from '../core/records'
 import { retrospective } from '../core/retro'
@@ -257,6 +257,7 @@ function StartForm({ st }: { st: AppState }) {
   const [playlist, setPlaylist] = useState(0)
   const [mates, setMates] = useState<string[]>([])
   const [team, setTeam] = useState('')
+  const recent = recentTeams(st.history, others)
   const toggle = (id: string) => setMates((m) => (m.includes(id) ? m.filter((x) => x !== id) : m.length < 2 ? [...m, id] : m))
   return (
     <>
@@ -277,6 +278,15 @@ function StartForm({ st }: { st: AppState }) {
         <p className="muted">Créez d'abord le profil de votre coéquipier (bouton + de la barre latérale).</p>
       ) : (
         <div className="opts">
+          {recent.length > 0 && (
+            <div className="pills" aria-label="Équipes récentes" style={{ flexBasis: '100%' }}>
+              {recent.map((t) => (
+                <button key={t.name + t.mateIds.join()} className="pill" title="Reprendre cette équipe" onClick={() => { setMates(t.mateIds); setTeam(t.name) }}>
+                  {t.name || 'Sans nom'} · {t.mateIds.map((id) => others.find((p) => p.id === id)?.name).join(', ')}
+                </button>
+              ))}
+            </div>
+          )}
           <span>Coéquipiers (2 au plus)</span>
           {others.map((p) => (
             <label key={p.id} className="chk"><input type="checkbox" checked={mates.includes(p.id)} onChange={() => toggle(p.id)} /> {p.name}</label>
