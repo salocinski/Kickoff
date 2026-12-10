@@ -32,6 +32,9 @@ button:disabled { opacity: .45; cursor: default; }
 .stgrow small { display: block; color: #ffffffaa; font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; }
 .sttag { padding: 3px 10px; border-radius: 20px; background: #ff8a1f; color: #1a0f2a; font: 800 11px system-ui; }
 .tmav.lg { width: 30px; height: 30px; font-size: 11px; flex: none; }
+.stchecks { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 8px; }
+.stchecks .chk { display: flex; align-items: center; justify-content: flex-start; gap: 8px; text-align: left; font-size: 13px; }
+.pill.danger:not(:disabled) { background: #dc2626; color: #fff; }
 .swt { width: 42px; height: 24px; border-radius: 12px; background: #ffffff33; position: relative; flex: none; padding: 0; border: 0; cursor: pointer; }
 .swt i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
 .swt.on { background: #ff8a1f; }

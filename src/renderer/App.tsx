@@ -678,6 +678,8 @@ function SettingsView({ st }: { st: AppState }) {
   const k = window.kickoff
   const locked = !!st.current
   const [msg, setMsg] = useState('')
+  const [wipeHistory, setWipeHistory] = useState(false)
+  const [wipeAll, setWipeAll] = useState(false)
   const say: Record<string, string> = { ok: '', cancel: '', invalid: 'Fichier illisible ou sans profil : rien n\'a été modifié.', busy: 'Arrêtez la session avant de restaurer.' }
   const mainName = st.profiles.find((p) => p.id === st.mainProfileId)?.name
   return (
@@ -718,6 +720,20 @@ function SettingsView({ st }: { st: AppState }) {
           <div className="stgrow"><b>Sauvegarde</b><small>Exporte tous vos profils, sessions, saisons et équipes dans un fichier. La restauration remplace les données actuelles après confirmation (copie de sécurité faite avant).</small></div>
           <button className="pill" onClick={() => k.exportData().then((r) => setMsg(say[r] ?? ''))}>Exporter…</button>
           <button className="pill" disabled={locked} onClick={() => k.restoreData().then((r) => setMsg(say[r] ?? ''))}>Restaurer…</button>
+        </div>
+        <div className="strow">
+          <div className="stgrow">
+            <b>Effacer des données</b>
+            <small>Cochez ce qui doit être supprimé : une confirmation détaille le contenu avant toute suppression. Irréversible, copies de sécurité automatiques comprises (exportez d'abord si besoin).</small>
+            <div className="stchecks">
+              <label className="chk"><input type="checkbox" checked={wipeHistory || wipeAll} disabled={wipeAll} onChange={(e) => setWipeHistory(e.target.checked)} /> Historique : sessions et moyennes des saisons clôturées, de tous les profils</label>
+              <label className="chk"><input type="checkbox" checked={wipeAll} onChange={(e) => setWipeAll(e.target.checked)} /> Tout : profils, saisons, équipes et réglages (repart comme à la première installation)</label>
+            </div>
+          </div>
+          <button className="pill danger" disabled={locked || !(wipeHistory || wipeAll)} onClick={() => k.eraseData({ history: wipeHistory, all: wipeAll }).then((r) => {
+            if (r === 'ok') { setWipeHistory(false); setWipeAll(false) }
+            setMsg(r === 'ok' ? 'Données effacées.' : r === 'busy' ? "Arrêtez la session avant d'effacer." : '')
+          })}>Effacer…</button>
         </div>
         {msg && <p className="muted" role="alert">{msg}</p>}
       </section>

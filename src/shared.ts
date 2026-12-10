@@ -56,6 +56,7 @@ export interface KickoffApi {
   setProfileHidden(id: string, hidden: boolean): Promise<boolean> // false pour le profil principal (toujours affiché)
   setSetting(key: 'autoHud' | 'openAtLogin', value: boolean): Promise<boolean> // openAtLogin : application installée seulement
   exportData(): Promise<'ok' | 'cancel'>
+  eraseData(scope: { history: boolean; all: boolean }): Promise<'ok' | 'cancel' | 'busy'> // efface après confirmation détaillée ; all inclut l'historique ; irréversible
   restoreData(): Promise<'ok' | 'cancel' | 'invalid' | 'busy'> // remplace toutes les données après confirmation et copie de sécurité
   configureGame(): Promise<boolean> // PacketSendRate=30 dans le dossier du jeu détecté ; false si échec
   chooseGameDir(): Promise<boolean> // sélection manuelle ; false si annulé ou mauvais dossier

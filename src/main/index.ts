@@ -5,10 +5,10 @@ import { computeStats, computeStatsByMode, periodStart } from '../core/stats'
 import { MatchTracker } from '../core/tracker'
 import { addSeason, closeSeason, parseDay, removeSeason, reopenSeason } from '../core/seasons'
 import { createTeam, deleteTeam, teamAvailable, teamGroup } from '../core/teams'
-import { addProfile, compactSeason, ensureMain, removeProfile, renameProfile, selectProfile, setMainProfile, setProfileHidden, startOnMain, withSession } from '../core/profiles'
+import { addProfile, clearAll, clearHistory, compactSeason, dataSummary, ensureMain, removeProfile, renameProfile, selectProfile, setMainProfile, setProfileHidden, startOnMain, withSession } from '../core/profiles'
 import type { Session } from '../core/types'
 import type { AppState } from '../shared'
-import { backup, exportTo, load, readBackup, save, type Data } from './store'
+import { backup, eraseBackups, exportTo, load, readBackup, save, type Data } from './store'
 import { configureGame, findGameDir, gameStatus, type GameStatus } from './gameConfig'
 import { addMmrPoint } from '../core/ranks'
 
@@ -188,6 +188,31 @@ app.whenReady().then(() => {
     const r = await dialog.showSaveDialog({ title: 'Exporter la sauvegarde', defaultPath: 'kickoff-sauvegarde-' + new Date().toISOString().slice(0, 10) + '.json', filters: [{ name: 'Sauvegarde Kickoff', extensions: ['json'] }] })
     if (r.canceled || !r.filePath) return 'cancel'
     exportTo(r.filePath, current ? withSession(data, data.activeProfileId, current) : data)
+    return 'ok'
+  })
+  // Effacement : refusé pendant une session ; confirmation détaillée (comptes réels), « Annuler » par défaut ; copies de sécurité supprimées aussi
+  ipcMain.handle('data:erase', async (_e, scope: unknown) => {
+    if (current) return 'busy'
+    const s = (scope && typeof scope === 'object' ? scope : {}) as { history?: unknown; all?: unknown }
+    const all = s.all === true
+    if (!all && s.history !== true) return 'cancel'
+    const n = dataSummary(data)
+    const lines = [
+      '• ' + n.sessions + ' session(s), ' + n.matches + ' match(s) et ' + n.archives + ' moyenne(s) de saison(s) clôturée(s), de tous les profils',
+      ...(all ? ['• ' + n.profiles + ' profil(s) : ' + (data.profiles.map((p) => p.name).join(', ') || 'aucun'), '• ' + n.seasons + ' saison(s) et ' + n.teams + ' équipe(s) enregistrée(s)', '• le profil principal, les profils masqués et les réglages'] : []),
+      '• les copies de sécurité automatiques'
+    ]
+    const c = await dialog.showMessageBox({
+      type: 'warning', buttons: ['Annuler', all ? 'Tout effacer' : "Effacer l'historique"], defaultId: 0, cancelId: 0, title: 'Effacer des données',
+      message: all ? 'Tout effacer et repartir de zéro ?' : "Effacer l'historique de tous les profils ?",
+      detail: 'Seront supprimés :\n' + lines.join('\n') + '\n\nCette action est irréversible, sauf si vous avez exporté une sauvegarde avant.'
+    })
+    if (c.response !== 1) return 'cancel'
+    data = all ? clearAll() : clearHistory(data)
+    tracker.setPlayerName(active()?.name ?? '')
+    save(data)
+    eraseBackups()
+    push()
     return 'ok'
   })
   ipcMain.handle('data:restore', async () => {
