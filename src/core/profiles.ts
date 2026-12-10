@@ -10,6 +10,7 @@ export interface Profile {
   sessions: Session[]
   archive?: Record<string, ModeAgg[]> // id de saison clôturée → totaux par mode (le détail des matchs a été supprimé)
   teamArchive?: TeamArchive // idem pour les sessions de groupe, par équipe et par joueur
+  hidden?: boolean // masqué de la barre latérale (sauf s'il est suivi) ; jamais vrai pour le profil principal
 }
 
 export interface Data {
@@ -17,6 +18,8 @@ export interface Data {
   activeProfileId: string // '' si aucun profil
   seasons: Season[] // communes à tous les profils
   teams?: Team[] // équipes enregistrées (joueurs fixes), communes à tous les profils ; absent = aucune
+  mainProfileId?: string // profil principal : suivi à chaque lancement, toujours affiché ; absent = pas encore désigné (voir ensureMain)
+  settings?: { autoHud?: boolean } // réglages de l'application (le démarrage avec Windows dépend du système, pas du fichier)
 }
 
 const NUM = ['matches', 'wins', 'goals', 'assists', 'shots', 'saves', 'score', 'playlist'] as const
@@ -59,10 +62,12 @@ export function migrate(raw: unknown, newId: () => string): Data {
   if (Array.isArray(r.profiles)) {
     const profiles = (r.profiles as Partial<Profile>[])
       .filter((p) => typeof p?.id === 'string' && typeof p?.name === 'string')
-      .map((p) => ({ id: p.id as string, name: p.name as string, sessions: Array.isArray(p.sessions) ? p.sessions : [], ...(cleanArchive(p.archive) ? { archive: cleanArchive(p.archive) } : {}), ...(cleanTeamArchive(p.teamArchive) ? { teamArchive: cleanTeamArchive(p.teamArchive) } : {}) }))
+      .map((p) => ({ id: p.id as string, name: p.name as string, sessions: Array.isArray(p.sessions) ? p.sessions : [], ...(p.hidden === true ? { hidden: true } : {}), ...(cleanArchive(p.archive) ? { archive: cleanArchive(p.archive) } : {}), ...(cleanTeamArchive(p.teamArchive) ? { teamArchive: cleanTeamArchive(p.teamArchive) } : {}) }))
     const active = profiles.some((p) => p.id === r.activeProfileId) ? (r.activeProfileId as string) : (profiles[0]?.id ?? '')
     const teams = cleanTeams(r.teams)
-    return { profiles, activeProfileId: active, seasons, ...(teams.length ? { teams } : {}) }
+    const main = profiles.some((p) => p.id === r.mainProfileId) ? { mainProfileId: r.mainProfileId as string } : {}
+    const settings = (r.settings as { autoHud?: unknown } | null)?.autoHud === true ? { settings: { autoHud: true } } : {}
+    return { profiles, activeProfileId: active, seasons, ...(teams.length ? { teams } : {}), ...main, ...settings }
   }
   const name = clean(r.playerName)
   const sessions = Array.isArray(r.sessions) ? (r.sessions as Session[]) : []
@@ -88,11 +93,50 @@ export function selectProfile(d: Data, id: string): Data | null {
   return d.profiles.some((p) => p.id === id) ? { ...d, activeProfileId: id } : null
 }
 
-/** Supprime le profil et ses sessions ; le premier profil restant devient actif si besoin. */
+/** Supprime le profil et ses sessions ; le premier profil restant devient actif si besoin. Le profil principal ne se supprime pas tant qu'il reste d'autres profils (en désigner un autre d'abord). */
 export function removeProfile(d: Data, id: string): Data | null {
   if (!d.profiles.some((p) => p.id === id)) return null
+  if (d.mainProfileId === id && d.profiles.length > 1) return null
   const profiles = d.profiles.filter((p) => p.id !== id)
   return { ...d, profiles, activeProfileId: d.activeProfileId === id ? (profiles[0]?.id ?? '') : d.activeProfileId }
+}
+
+/** Désigne le profil principal (il redevient visible dans la barre latérale) ; null si le profil n'existe pas. */
+export function setMainProfile(d: Data, id: string): Data | null {
+  if (!d.profiles.some((p) => p.id === id)) return null
+  return { ...d, mainProfileId: id, profiles: d.profiles.map((p) => (p.id === id && p.hidden ? unhidden(p) : p)) }
+}
+
+/** Masque ou affiche un profil dans la barre latérale ; null s'il n'existe pas ou si c'est le profil principal (toujours affiché). */
+export function setProfileHidden(d: Data, id: string, hidden: boolean): Data | null {
+  if (!d.profiles.some((p) => p.id === id) || (hidden && d.mainProfileId === id)) return null
+  return { ...d, profiles: d.profiles.map((p) => (p.id !== id ? p : hidden ? { ...p, hidden: true } : unhidden(p))) }
+}
+
+function unhidden(p: Profile): Profile {
+  const q = { ...p }
+  delete q.hidden
+  return q
+}
+
+/** Garantit un profil principal valide et visible : sinon le profil actif (ou le premier) le devient ; sans profil, le champ disparaît. */
+export function ensureMain(d: Data): Data {
+  const ok = (id?: string) => !!id && d.profiles.some((p) => p.id === id)
+  const main = ok(d.mainProfileId) ? (d.mainProfileId as string) : ok(d.activeProfileId) ? d.activeProfileId : (d.profiles[0]?.id ?? '')
+  if (!main) {
+    if (d.mainProfileId === undefined) return d
+    const rest = { ...d }
+    delete rest.mainProfileId
+    return rest
+  }
+  const shown = d.profiles.some((p) => p.id === main && p.hidden) ? d.profiles.map((p) => (p.id === main ? unhidden(p) : p)) : d.profiles
+  return main === d.mainProfileId && shown === d.profiles ? d : { ...d, profiles: shown, mainProfileId: main }
+}
+
+/** Données au lancement de l'application : le profil principal est toujours suivi. */
+export function startOnMain(d: Data): Data {
+  const e = ensureMain(d)
+  return e.mainProfileId && e.mainProfileId !== e.activeProfileId ? { ...e, activeProfileId: e.mainProfileId } : e
 }
 
 /** Copie des données avec la session (remplacée si même id, sinon ajoutée) dans le profil. */

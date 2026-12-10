@@ -1,0 +1,50 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="app.css"><style>
+body{margin:0;padding:24px;background:#0b1230;display:grid;gap:28px;width:1100px}
+.frame{background:linear-gradient(135deg,#0a1a3f,#1a0f2a 70%,#3a1a0a);border:1px solid #ffffff22;border-radius:16px;padding:22px}
+.cap{color:#ffd24a;font:700 13px system-ui;margin:0 0 10px;letter-spacing:.06em}
+.red{outline:3px solid #ff2a2a;outline-offset:4px;border-radius:14px}
+.cols{display:flex;gap:40px;align-items:flex-start}
+.rl{width:64px;background:#ffffff0d;border-radius:14px;padding:12px 0;display:flex;flex-direction:column;align-items:center;gap:10px}
+.rl .ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-size:17px;color:#fff}
+.rl .ic.on{background:#ffffff22}.rl .sp{height:34px}
+.bb{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:800 12px system-ui;color:#fff}
+.bb.on{box-shadow:0 0 0 3px #fff}.lock{color:#ffffffaa;font-size:12px}
+.row{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid #ffffff14}
+.row:last-child{border-bottom:0}.row .grow{flex:1}.row b{display:block}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 11px system-ui;color:#fff}
+.tag{padding:3px 10px;border-radius:20px;background:#ff8a1f;color:#1a0f2a;font:800 11px system-ui}
+.ghost{padding:6px 14px;border-radius:20px;background:#ffffff14;font-size:12px;color:#fff}
+.sw{width:42px;height:24px;border-radius:12px;background:#ffffff33;position:relative;flex:none}
+.sw i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff}
+.sw.on{background:#ff8a1f}.sw.on i{left:21px}
+h3.sec{margin:18px 0 4px;font-size:13px;letter-spacing:.08em}
+</style></head><body>
+<div class="frame"><p class="cap">1 · BARRE LATÉRALE — avant / après (nouveautés entourées en rouge)</p>
+<div class="cols">
+<div><p class="lock" style="margin:0 0 6px">Avant : une bulle par profil</p>
+<div class="rl"><div class="ic on">◉</div><div class="ic">📈</div><div class="ic">👥</div><div class="ic">🗓</div><div class="sp"></div>
+<div class="bb on" style="background:#1873ff">JA</div><div class="bb" style="background:#ff8a1f">MA</div><div class="bb" style="background:#22c55e">LE</div><div class="bb" style="background:#a855f7">TO</div><div class="bb" style="background:#ffffff1a;border:2px dashed #ffffff66">+</div></div></div>
+<div><p class="lock" style="margin:0 0 6px">Après : principal seul, + profil suivi s'il est masqué</p>
+<div class="rl"><div class="ic on">◉</div><div class="ic">📈</div><div class="ic">👥</div><div class="ic">🗓</div><div class="ic red">⚙</div><div class="sp" style="height:6px"></div>
+<div class="bb on red" style="background:#1873ff">JA</div><div class="bb" style="background:#ffffff1a;border:2px dashed #ffffff66">+</div></div></div>
+<div><p class="lock" style="margin:0 0 6px">Si vous suivez un profil masqué (ici LE)</p>
+<div class="rl"><div class="ic on">◉</div><div class="ic">📈</div><div class="ic">👥</div><div class="ic">🗓</div><div class="ic">⚙</div><div class="sp" style="height:6px"></div>
+<div class="bb" style="background:#1873ff">JA</div><div class="bb on red" style="background:#22c55e">LE</div><div class="bb" style="background:#ffffff1a;border:2px dashed #ffffff66">+</div></div></div>
+<div style="flex:1;padding-top:26px"><p class="lock">• Le profil <b>principal</b> est toujours visible.<br>• Un profil <b>masqué</b> n'apparaît pas, sauf pendant qu'il est suivi (pour savoir qui est actif).<br>• Au lancement, l'application revient <b>toujours</b> au profil principal.<br>• Les profils masqués restent utilisables pour les équipes et les coéquipiers d'un groupe.</p></div>
+</div></div>
+
+<div class="frame"><p class="cap">2 · PAGE PARAMÈTRES — icône ⚙ du rail (tout est nouveau)</p>
+<header class="top"><h2>Paramètres</h2></header>
+<section class="glass red" style="margin:10px 0"><h3 class="sec" style="margin-top:0">PROFILS</h3>
+<p class="lock" style="margin:0 0 6px">Le profil principal est suivi à chaque lancement et reste toujours affiché dans la barre latérale.</p>
+<div class="row"><i class="av" style="background:#1873ff">JA</i><div class="grow"><b>jacky_la_poire</b><small class="lock">suivi actuellement</small></div><span class="tag">★ Principal</span></div>
+<div class="row"><i class="av" style="background:#ff8a1f">MA</i><div class="grow"><b>marc_rl</b><small class="lock">visible dans la barre latérale</small></div><span class="ghost">Visible</span><span class="ghost">Suivre</span><span class="ghost">Définir principal</span></div>
+<div class="row"><i class="av" style="background:#22c55e">LE</i><div class="grow"><b>lea_rl</b><small class="lock">masqué de la barre latérale</small></div><span class="ghost" style="opacity:.7">Masqué</span><span class="ghost">Suivre</span><span class="ghost">Définir principal</span></div>
+<p class="lock" style="margin:8px 0 0">Renommer et supprimer un profil restent dans le panneau « + » de la barre latérale. Pendant une session, le changement de profil est bloqué comme aujourd'hui.</p></section>
+<section class="glass red" style="margin:10px 0"><h3 class="sec" style="margin-top:0">APPLICATION</h3>
+<div class="row"><div class="grow"><b>Lancer Kickoff au démarrage de Windows</b><small class="lock">L'application s'ouvre avec votre session Windows.</small></div><div class="sw"><i></i></div></div>
+<div class="row"><div class="grow"><b>Ouvrir le mini-HUD au début d'une session</b><small class="lock">La petite fenêtre au premier plan s'affiche seule au démarrage du suivi.</small></div><div class="sw on"><i></i></div></div></section>
+<section class="glass red" style="margin:10px 0"><h3 class="sec" style="margin-top:0">DONNÉES</h3>
+<div class="row"><div class="grow"><b>Sauvegarde</b><small class="lock">Exporte tous vos profils, sessions, saisons et équipes dans un fichier ; la restauration remplace les données actuelles après confirmation.</small></div><span class="ghost">Exporter…</span><span class="ghost">Restaurer…</span></div></section>
+<p class="lock">Réglages proposés à valider : retirez ou ajoutez-en avant de coder. Rien n'est enregistré par ce document.</p></div>
+</body></html>

@@ -5,10 +5,10 @@ import { computeStats, computeStatsByMode, periodStart } from '../core/stats'
 import { MatchTracker } from '../core/tracker'
 import { addSeason, closeSeason, parseDay, removeSeason, reopenSeason } from '../core/seasons'
 import { createTeam, deleteTeam, teamAvailable, teamGroup } from '../core/teams'
-import { addProfile, compactSeason, removeProfile, renameProfile, selectProfile, withSession } from '../core/profiles'
+import { addProfile, compactSeason, ensureMain, removeProfile, renameProfile, selectProfile, setMainProfile, setProfileHidden, startOnMain, withSession } from '../core/profiles'
 import type { Session } from '../core/types'
 import type { AppState } from '../shared'
-import { backup, load, save, type Data } from './store'
+import { backup, exportTo, load, readBackup, save, type Data } from './store'
 import { configureGame, findGameDir, gameStatus, type GameStatus } from './gameConfig'
 import { addMmrPoint } from '../core/ranks'
 
@@ -22,15 +22,36 @@ let win: BrowserWindow | null = null
 let hud: BrowserWindow | null = null // mini-HUD toujours au premier plan (KIC-37)
 let tracker: MatchTracker
 let game: GameStatus = { dir: null, rate: null } // état de la config du jeu (rafraîchi au démarrage et après action)
+let openAtLogin = false // démarrage avec Windows (état du système, relu au lancement et après changement)
 
 const active = () => data.profiles.find((p) => p.id === data.activeProfileId)
+
+// Mini-HUD : petite fenêtre sans bordure au premier plan ; visible par-dessus le jeu en plein écran fenêtré ou sans bordure seulement.
+const HUD_W = 320, HUD_H = [104, 210] // replié, déplié
+const loadPage = (w: BrowserWindow, hash = '') => {
+  if (process.env['ELECTRON_RENDERER_URL']) w.loadURL(process.env['ELECTRON_RENDERER_URL'] + hash)
+  else w.loadFile(join(__dirname, '../renderer/index.html'), hash ? { hash: hash.slice(1) } : undefined)
+}
+function openHud(): void {
+  const h = new BrowserWindow({
+    width: HUD_W, height: HUD_H[0], x: 24, y: 24, useContentSize: true, title: 'Kickoff HUD',
+    frame: false, resizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true,
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true }
+  })
+  hud = h
+  h.setAlwaysOnTop(true, 'screen-saver') // au-dessus d'une fenêtre plein écran
+  h.on('closed', () => { hud = null })
+  loadPage(h, '#hud')
+}
 
 function state(): AppState {
   const past = active()?.sessions ?? []
   const all = [...past, ...(current ? [current] : [])]
   return {
-    profiles: data.profiles.map(({ id, name }) => ({ id, name })),
+    profiles: data.profiles.map(({ id, name, hidden }) => ({ id, name, ...(hidden ? { hidden: true } : {}) })),
     activeProfileId: data.activeProfileId,
+    mainProfileId: data.mainProfileId ?? '',
+    settings: { autoHud: data.settings?.autoHud === true, openAtLogin },
     playerName: active()?.name ?? '',
     connected,
     game,
@@ -82,6 +103,7 @@ function startSession(opts?: unknown): void {
   tracker.setPlaylist(playlist)
   connect()
   push()
+  if (data.settings?.autoHud && !hud) openHud()
 }
 
 function stopSession(): void {
@@ -98,7 +120,8 @@ function stopSession(): void {
 }
 
 app.whenReady().then(() => {
-  data = load()
+  data = startOnMain(ensureMain(load())) // l'application revient toujours au profil principal
+  openAtLogin = app.getLoginItemSettings().openAtLogin
   // Compactage différé : saisons closes, matchs d'avant la semaine en cours (idempotent ; copie de sécurité si quelque chose change)
   const weekStart = periodStart('week', Date.now())
   const compacted = data.seasons.filter((s) => s.end !== undefined).reduce((d, s) => compactSeason(d, s.id, weekStart), data)
@@ -114,7 +137,7 @@ app.whenReady().then(() => {
   // Profils : verrouillés pendant une session (le suivi appartient au profil actif)
   const apply = (next: Data | null): boolean => {
     if (current || !next) return false
-    data = next
+    data = ensureMain(next) // premier profil créé ou dernier supprimé : le principal suit
     tracker.setPlayerName(active()?.name ?? '')
     save(data)
     push()
@@ -137,15 +160,55 @@ app.whenReady().then(() => {
     return true
   })
   // Équipes : communes à tous les profils, créées une fois (non modifiables) et supprimables à tout moment
-  const applyTeams = (next: Data | null): boolean => {
+  const applyData = (next: Data | null): boolean => {
     if (!next) return false
     data = next
     save(data)
     push()
     return true
   }
-  ipcMain.handle('team:create', (_e, name: unknown, ids: unknown) => applyTeams(createTeam(data, String(name ?? ''), Array.isArray(ids) ? ids.map(String) : [], randomUUID())))
-  ipcMain.handle('team:remove', (_e, id: unknown) => applyTeams(deleteTeam(data, String(id))))
+  ipcMain.handle('team:create', (_e, name: unknown, ids: unknown) => applyData(createTeam(data, String(name ?? ''), Array.isArray(ids) ? ids.map(String) : [], randomUUID())))
+  ipcMain.handle('team:remove', (_e, id: unknown) => applyData(deleteTeam(data, String(id))))
+  // Profil principal, profils masqués et réglages : modifiables à tout moment (ne changent pas le profil suivi)
+  ipcMain.handle('profile:main', (_e, id: unknown) => applyData(setMainProfile(data, String(id))))
+  ipcMain.handle('profile:hidden', (_e, id: unknown, hidden: unknown) => applyData(setProfileHidden(data, String(id), hidden === true)))
+  ipcMain.handle('setting:set', (_e, key: unknown, value: unknown) => {
+    const v = value === true
+    if (key === 'autoHud') return applyData({ ...data, settings: { ...data.settings, autoHud: v } })
+    if (key === 'openAtLogin' && app.isPackaged) { // jamais depuis le développement : cela enregistrerait electron.exe au démarrage de Windows
+      app.setLoginItemSettings({ openAtLogin: v })
+      openAtLogin = app.getLoginItemSettings().openAtLogin
+      push()
+      return openAtLogin === v
+    }
+    return false
+  })
+  // Sauvegarde : export de toutes les données ; restauration refusée pendant une session, confirmée, avec copie de sécurité avant
+  ipcMain.handle('data:export', async () => {
+    const r = await dialog.showSaveDialog({ title: 'Exporter la sauvegarde', defaultPath: 'kickoff-sauvegarde-' + new Date().toISOString().slice(0, 10) + '.json', filters: [{ name: 'Sauvegarde Kickoff', extensions: ['json'] }] })
+    if (r.canceled || !r.filePath) return 'cancel'
+    exportTo(r.filePath, current ? withSession(data, data.activeProfileId, current) : data)
+    return 'ok'
+  })
+  ipcMain.handle('data:restore', async () => {
+    if (current) return 'busy'
+    const r = await dialog.showOpenDialog({ title: 'Restaurer une sauvegarde', properties: ['openFile'], filters: [{ name: 'Sauvegarde Kickoff', extensions: ['json'] }] })
+    if (r.canceled || !r.filePaths[0]) return 'cancel'
+    const next = readBackup(r.filePaths[0])
+    if (!next) return 'invalid'
+    const c = await dialog.showMessageBox({
+      type: 'warning', buttons: ['Restaurer', 'Annuler'], defaultId: 1, cancelId: 1, title: 'Restaurer une sauvegarde',
+      message: 'Remplacer toutes les données actuelles par cette sauvegarde ?',
+      detail: next.profiles.length + ' profil(s) : ' + next.profiles.map((p) => p.name).join(', ') + '.\nUne copie de sécurité des données actuelles est faite avant.'
+    })
+    if (c.response !== 0) return 'cancel'
+    backup('avant-restauration')
+    data = startOnMain(ensureMain(next))
+    tracker.setPlayerName(active()?.name ?? '')
+    save(data)
+    push()
+    return 'ok'
+  })
   // Saisons : communes à tous les profils, modifiables à tout moment (n'affectent pas les matchs)
   const applySeasons = (next: Data['seasons'] | null): boolean => {
     if (!next) return false
@@ -179,22 +242,9 @@ app.whenReady().then(() => {
     return true
   })
 
-  // Mini-HUD : petite fenêtre sans bordure au premier plan ; visible par-dessus le jeu en plein écran fenêtré ou sans bordure seulement.
-  const HUD_W = 320, HUD_H = [104, 210] // replié, déplié
-  const loadPage = (w: BrowserWindow, hash = '') => {
-    if (process.env['ELECTRON_RENDERER_URL']) w.loadURL(process.env['ELECTRON_RENDERER_URL'] + hash)
-    else w.loadFile(join(__dirname, '../renderer/index.html'), hash ? { hash: hash.slice(1) } : undefined)
-  }
   ipcMain.handle('hud:toggle', () => {
     if (hud) { hud.close(); return false }
-    hud = new BrowserWindow({
-      width: HUD_W, height: HUD_H[0], x: 24, y: 24, useContentSize: true, title: 'Kickoff HUD',
-      frame: false, resizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true,
-      webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true }
-    })
-    hud.setAlwaysOnTop(true, 'screen-saver') // au-dessus d'une fenêtre plein écran
-    hud.on('closed', () => { hud = null })
-    loadPage(hud, '#hud')
+    openHud()
     return true
   })
   ipcMain.handle('hud:size', (_e, expanded: unknown) => { hud?.setContentSize(HUD_W, HUD_H[expanded === true ? 1 : 0]) })
