@@ -139,6 +139,27 @@ export function startOnMain(d: Data): Data {
   return e.mainProfileId && e.mainProfileId !== e.activeProfileId ? { ...e, activeProfileId: e.mainProfileId } : e
 }
 
+/** Ce qu'un effacement supprimerait, pour le message de confirmation. */
+export function dataSummary(d: Data): { profiles: number; sessions: number; matches: number; archives: number; seasons: number; teams: number } {
+  const sessions = d.profiles.flatMap((p) => p.sessions)
+  return {
+    profiles: d.profiles.length,
+    sessions: sessions.length,
+    matches: sessions.reduce((n, s) => n + s.matches.length, 0),
+    archives: d.profiles.reduce((n, p) => n + Object.keys(p.archive ?? {}).length, 0),
+    seasons: d.seasons.length,
+    teams: (d.teams ?? []).length
+  }
+}
+
+/** Efface l'historique de tous les profils (sessions et moyennes des saisons clôturées) ; profils, saisons, équipes et réglages restent. */
+export function clearHistory(d: Data): Data {
+  return { ...d, profiles: d.profiles.map(({ id, name, hidden }) => ({ id, name, sessions: [], ...(hidden ? { hidden } : {}) })) }
+}
+
+/** Repart de zéro : plus aucun profil, saison, équipe ni réglage (comme à la première installation). */
+export const clearAll = (): Data => ({ profiles: [], activeProfileId: '', seasons: [] })
+
 /** Copie des données avec la session (remplacée si même id, sinon ajoutée) dans le profil. */
 export function withSession(d: Data, profileId: string, s: Session): Data {
   return {

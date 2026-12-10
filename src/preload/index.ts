@@ -12,6 +12,7 @@ const api: KickoffApi = {
   setSetting: (key, value) => ipcRenderer.invoke('setting:set', key, value),
   exportData: () => ipcRenderer.invoke('data:export'),
   restoreData: () => ipcRenderer.invoke('data:restore'),
+  eraseData: (scope) => ipcRenderer.invoke('data:erase', scope),
   configureGame: () => ipcRenderer.invoke('game:configure'),
   chooseGameDir: () => ipcRenderer.invoke('game:choose'),
   addSeason: (n, d) => ipcRenderer.invoke('season:add', n, d),
