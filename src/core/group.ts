@@ -1,4 +1,4 @@
-import type { Group, MatchRecord, PlayerLine } from './types'
+import type { Group, MatchRecord, PlayerLine, Session } from './types'
 import { aggregateByMode, mergeModeAggs, type ModeAgg } from './stats'
 
 /** Totaux archivés des sessions de groupe : saison → équipe → pseudo → totaux par mode (le détail des matchs a été supprimé). */
@@ -10,6 +10,26 @@ export const mateMatches = (ms: MatchRecord[], name: string): MatchRecord[] =>
     const l = m.mates?.find((x) => x.name.toLowerCase() === name.toLowerCase())
     return l ? [{ ...m, goals: l.goals, assists: l.assists, shots: l.shots, saves: l.saves, score: l.score, mates: undefined }] : []
   })
+
+export interface RecentTeam { name: string; mateIds: string[] }
+
+/** Équipes déjà jouées (sessions de groupe), plus récentes d'abord, sans doublon (nom + coéquipiers), limitées à `max`.
+ *  Les coéquipiers sont retrouvés par pseudo parmi `profiles` ; un pseudo sans profil est ignoré, et une équipe sans aucun profil connu est écartée. */
+export function recentTeams(history: Session[], profiles: { id: string; name: string }[], max = 5): RecentTeam[] {
+  const seen = new Set<string>()
+  const out: RecentTeam[] = []
+  for (const s of [...history].sort((a, b) => b.startedAt - a.startedAt)) {
+    if (!s.group) continue
+    const mateIds = s.group.mates.flatMap((n) => profiles.find((p) => p.name.toLowerCase() === n.toLowerCase())?.id ?? [])
+    if (mateIds.length === 0) continue
+    const key = s.group.name + '|' + [...mateIds].sort().join(',')
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({ name: s.group.name, mateIds })
+    if (out.length === max) break
+  }
+  return out
+}
 
 type Sums = Pick<PlayerLine, 'goals' | 'assists' | 'shots' | 'saves' | 'score'>
 
