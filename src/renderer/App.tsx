@@ -1096,6 +1096,7 @@ export function App() {
         ))}
         <div className="sp" />
         <div className={st.current ? (st.connected ? 'dot ok' : 'dot wait') : 'dot'} title={st.current ? (st.connected ? 'Jeu connecté' : 'En attente du jeu…') : 'Aucune session'} />
+        <div className="rbub">
         {st.profiles.map((p, i) => ({ p, i })).filter(({ p }) => !p.hidden || p.id === st.activeProfileId).map(({ p, i }) => (
           <button
             key={p.id}
@@ -1108,6 +1109,7 @@ export function App() {
             {initials(p.name)}
           </button>
         ))}
+        </div>
         <button className="bubble add" title="Profils" aria-label="Gérer les profils" onClick={() => setPanel(!panel)}>{panel ? '×' : '+'}</button>
         {panel && (
           <div className="profpanel">

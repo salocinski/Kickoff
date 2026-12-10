@@ -97,12 +97,15 @@ small { display: block; color: var(--muted); font-size: 10px; letter-spacing: 1p
 .chk { display: flex; gap: 6px; align-items: center; }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
 /* KIC-30 : rail d'icônes et page Session */
-.rail { width: 64px; flex: none; position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 0 14px; background: #00000050; border-right: 1px solid #ffffff1a; }
-.rail .logo { font-size: 16px; margin-bottom: 6px; }
-.rail .sp { flex: 1; }
-.ri { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; background: none; color: #ffffffb0; border-left: 3px solid transparent; }
+/* KIC-57 : rail fixe, exactement à la hauteur de la fenêtre (jamais de défilement) ; ses tailles suivent la hauteur (inchangées à partir de ~700 px).
+   shortcut: au-delà de ~6 profils visibles dans une fenêtre très basse, les dernières bulles sont rognées (tous les profils restent accessibles dans Paramètres). */
+.rail { --rs: clamp(4px, 1.5vh, 10px); width: 64px; flex: none; position: sticky; top: 0; height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: var(--rs); padding: clamp(6px, 1.4vh, 10px) 0 clamp(8px, 2vh, 14px); background: #00000050; border-right: 1px solid #ffffff1a; }
+.rail .logo { width: clamp(32px, 7.5vh, 52px); height: clamp(32px, 7.5vh, 52px); flex: none; margin-bottom: 0; }
+.rail .sp { flex: 1 1 0; min-height: 0; }
+.rbub { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: var(--rs); padding: 4px 0; min-height: 0; overflow: hidden; }
+.ri { --rz: clamp(30px, 6vh, 42px); flex: none; width: var(--rz); height: var(--rz); border-radius: 12px; display: grid; place-items: center; font-size: 18px; background: none; color: #ffffffb0; border-left: 3px solid transparent; }
 .ri.on { background: #ffffff1a; color: #fff; border-left-color: var(--orange); }
-.rail .bubble { width: 40px; height: 40px; font-size: 13px; border-width: 2px; }
+.rail .bubble { --bz: clamp(28px, 5.8vh, 40px); flex: none; width: var(--bz); height: var(--bz); font-size: 13px; border-width: 2px; }
 .rail .bubble.add { font-size: 18px; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: #ffffff44; } .dot.ok { background: #4ade80; } .dot.wait { background: #e0b341; }
 .profpanel { position: absolute; left: 72px; bottom: 10px; z-index: 20; width: 260px; padding: 14px; background: #14122c; border: 1px solid #ffffff33; border-radius: 14px; box-shadow: 0 10px 40px #000a; }
