@@ -16,6 +16,7 @@ export interface TeamInfo {
 export interface ProfileInfo {
   id: string
   name: string // pseudo en jeu
+  hidden?: boolean // masqué de la barre latérale (sauf s'il est suivi)
 }
 
 /** Options de démarrage : mode de jeu (PlaylistId, 0 = tous) et, en groupe, profils des coéquipiers et nom d'équipe. */
@@ -29,6 +30,8 @@ export interface SessionOptions {
 export interface AppState {
   profiles: ProfileInfo[]
   activeProfileId: string // '' si aucun profil
+  mainProfileId: string // profil principal : suivi à chaque lancement, toujours affiché ; '' si aucun profil
+  settings: { autoHud: boolean; openAtLogin: boolean } // mini-HUD automatique ; démarrage avec Windows (état du système)
   playerName: string // pseudo du profil actif
   connected: boolean // WebSocket du jeu connecté
   game: GameStatus // config de l'API Stats du jeu (PacketSendRate)
@@ -48,7 +51,12 @@ export interface KickoffApi {
   addProfile(name: string): Promise<boolean> // false si pseudo vide/déjà pris ou session en cours
   selectProfile(id: string): Promise<boolean>
   renameProfile(id: string, name: string): Promise<boolean>
-  removeProfile(id: string): Promise<boolean>
+  removeProfile(id: string): Promise<boolean> // false si c'est le profil principal alors qu'il en reste d'autres
+  setMainProfile(id: string): Promise<boolean>
+  setProfileHidden(id: string, hidden: boolean): Promise<boolean> // false pour le profil principal (toujours affiché)
+  setSetting(key: 'autoHud' | 'openAtLogin', value: boolean): Promise<boolean> // openAtLogin : application installée seulement
+  exportData(): Promise<'ok' | 'cancel'>
+  restoreData(): Promise<'ok' | 'cancel' | 'invalid' | 'busy'> // remplace toutes les données après confirmation et copie de sécurité
   configureGame(): Promise<boolean> // PacketSendRate=30 dans le dossier du jeu détecté ; false si échec
   chooseGameDir(): Promise<boolean> // sélection manuelle ; false si annulé ou mauvais dossier
   addSeason(name: string, day: string): Promise<boolean> // day = AAAA-MM-JJ ; false si nom vide/pris, date invalide ou déjà utilisée

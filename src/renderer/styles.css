@@ -24,6 +24,18 @@ button:disabled { opacity: .45; cursor: default; }
 .tmwho span { display: flex; gap: 8px; align-items: center; padding: 6px 12px; border-radius: 20px; background: #0006; }
 .tmav { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 800 10px system-ui; color: #fff; font-style: normal; }
 .tmhead { display: flex; justify-content: space-between; align-items: center; }
+/* Paramètres (KIC-52) */
+.strow { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #ffffff14; }
+.strow:last-of-type { border-bottom: 0; }
+.stgrow { flex: 1; min-width: 0; }
+.stgrow b { display: block; }
+.stgrow small { display: block; color: #ffffffaa; font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.sttag { padding: 3px 10px; border-radius: 20px; background: #ff8a1f; color: #1a0f2a; font: 800 11px system-ui; }
+.tmav.lg { width: 30px; height: 30px; font-size: 11px; flex: none; }
+.swt { width: 42px; height: 24px; border-radius: 12px; background: #ffffff33; position: relative; flex: none; padding: 0; border: 0; cursor: pointer; }
+.swt i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
+.swt.on { background: #ff8a1f; }
+.swt.on i { left: 21px; }
 .who { margin-top: 10px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 main { flex: 1; min-width: 0; padding: 48px 30px 22px; }
 .top { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }

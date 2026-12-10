@@ -18,7 +18,7 @@ const initials = (n: string) => (n.trim().slice(0, 2) || '?').toUpperCase()
 
 export const pct = (x: number) => Math.round(x * 100) + ' %'
 const f1 = (x: number) => x.toFixed(1)
-type View = 'session' | 'progress' | 'seasons' | 'teams'
+type View = 'session' | 'progress' | 'seasons' | 'teams' | 'settings'
 
 export function Cells({ items }: { items: [string, string][] }) {
   return (
@@ -669,6 +669,62 @@ function HistoryView({ st }: { st: AppState }) {
 }
 
 /** Équipes : pour chaque nom d'équipe, stats d'équipe et de chaque joueur (sessions en détail + saisons clôturées). */
+function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+  return <button role="switch" aria-checked={on} aria-label={label} className={on ? 'swt on' : 'swt'} onClick={() => onChange(!on)}><i /></button>
+}
+
+/** Paramètres : profil principal et profils masqués de la barre latérale, réglages de l'application, sauvegarde des données. */
+function SettingsView({ st }: { st: AppState }) {
+  const k = window.kickoff
+  const locked = !!st.current
+  const [msg, setMsg] = useState('')
+  const say: Record<string, string> = { ok: '', cancel: '', invalid: 'Fichier illisible ou sans profil : rien n\'a été modifié.', busy: 'Arrêtez la session avant de restaurer.' }
+  const mainName = st.profiles.find((p) => p.id === st.mainProfileId)?.name
+  return (
+    <>
+      <header className="top"><h2>Paramètres</h2></header>
+      <section className="glass">
+        <h3>Profils</h3>
+        <p className="muted">Le profil principal{mainName ? ' (' + mainName + ')' : ''} est suivi à chaque lancement et reste toujours affiché dans la barre latérale.</p>
+        {st.profiles.length === 0 && <p className="muted">Aucun profil : créez-en un avec le bouton + de la barre latérale.</p>}
+        {st.profiles.map((p, i) => {
+          const main = p.id === st.mainProfileId, following = p.id === st.activeProfileId
+          return (
+            <div className="strow" key={p.id}>
+              <i className="tmav lg" style={{ background: COLORS[i % COLORS.length] }}>{initials(p.name)}</i>
+              <div className="stgrow"><b>{p.name}</b><small>{following ? 'suivi actuellement' : main ? 'profil principal' : p.hidden ? 'masqué de la barre latérale' : 'visible dans la barre latérale'}</small></div>
+              {main ? <span className="sttag">★ Principal</span> : <button className="pill" onClick={() => k.setProfileHidden(p.id, !p.hidden)} title={p.hidden ? 'Afficher dans la barre latérale' : 'Masquer de la barre latérale'}>{p.hidden ? 'Masqué' : 'Visible'}</button>}
+              <button className="pill" disabled={locked || following} onClick={() => k.selectProfile(p.id)}>Suivre</button>
+              {!main && <button className="pill" onClick={() => k.setMainProfile(p.id)}>Définir principal</button>}
+            </div>
+          )
+        })}
+        {locked && <p className="muted">Pendant une session, le changement de profil est bloqué.</p>}
+      </section>
+      <section className="glass">
+        <h3>Application</h3>
+        <div className="strow">
+          <div className="stgrow"><b>Lancer Kickoff au démarrage de Windows</b><small>L'application s'ouvre avec votre session Windows (version installée).</small></div>
+          <Switch on={st.settings.openAtLogin} label="Lancer Kickoff au démarrage de Windows" onChange={(v) => void k.setSetting('openAtLogin', v)} />
+        </div>
+        <div className="strow">
+          <div className="stgrow"><b>Ouvrir le mini-HUD au début d'une session</b><small>La petite fenêtre au premier plan s'affiche seule au démarrage du suivi.</small></div>
+          <Switch on={st.settings.autoHud} label="Ouvrir le mini-HUD au début d'une session" onChange={(v) => void k.setSetting('autoHud', v)} />
+        </div>
+      </section>
+      <section className="glass">
+        <h3>Données</h3>
+        <div className="strow">
+          <div className="stgrow"><b>Sauvegarde</b><small>Exporte tous vos profils, sessions, saisons et équipes dans un fichier. La restauration remplace les données actuelles après confirmation (copie de sécurité faite avant).</small></div>
+          <button className="pill" onClick={() => k.exportData().then((r) => setMsg(say[r] ?? ''))}>Exporter…</button>
+          <button className="pill" disabled={locked} onClick={() => k.restoreData().then((r) => setMsg(say[r] ?? ''))}>Restaurer…</button>
+        </div>
+        {msg && <p className="muted" role="alert">{msg}</p>}
+      </section>
+    </>
+  )
+}
+
 function TeamsView({ st }: { st: AppState }) {
   const k = window.kickoff
   const ta = st.teamArchive
@@ -1000,7 +1056,7 @@ export function App() {
   if (!st) return null
   const k = window.kickoff
   const locked = !!st.current // profils figés pendant une session
-  const nav: [View, string, string][] = [['session', '◉', 'Session'], ['progress', '📈', 'Progression'], ['teams', '👥', 'Équipes'], ['seasons', '🗓', 'Saisons']]
+  const nav: [View, string, string][] = [['session', '◉', 'Session'], ['progress', '📈', 'Progression'], ['teams', '👥', 'Équipes'], ['seasons', '🗓', 'Saisons'], ['settings', '⚙', 'Paramètres']]
 
   return (
     <div className="app">
@@ -1012,7 +1068,7 @@ export function App() {
         ))}
         <div className="sp" />
         <div className={st.current ? (st.connected ? 'dot ok' : 'dot wait') : 'dot'} title={st.current ? (st.connected ? 'Jeu connecté' : 'En attente du jeu…') : 'Aucune session'} />
-        {st.profiles.map((p, i) => (
+        {st.profiles.map((p, i) => ({ p, i })).filter(({ p }) => !p.hidden || p.id === st.activeProfileId).map(({ p, i }) => (
           <button
             key={p.id}
             className={p.id === st.activeProfileId ? 'bubble on' : 'bubble'}
@@ -1042,7 +1098,7 @@ export function App() {
               <div className="who">
                 <button className="link" disabled={locked} onClick={() => setEditing('rename')}>Renommer {st.playerName}</button>
                 {' · '}
-                <button className="link" disabled={locked} onClick={() => { if (confirm('Supprimer le profil « ' + st.playerName + ' » et toutes ses sessions ?')) { k.removeProfile(st.activeProfileId); setPanel(false) } }}>Supprimer</button>
+                <button className="link" disabled={locked || (st.activeProfileId === st.mainProfileId && st.profiles.length > 1)} title={st.activeProfileId === st.mainProfileId && st.profiles.length > 1 ? "Désignez d'abord un autre profil principal (Paramètres)" : undefined} onClick={() => { if (confirm('Supprimer le profil « ' + st.playerName + ' » et toutes ses sessions ?')) { k.removeProfile(st.activeProfileId); setPanel(false) } }}>Supprimer</button>
               </div>
             )}
           </div>
@@ -1053,6 +1109,7 @@ export function App() {
         {view === 'progress' && <ProgressView st={st} />}
         {view === 'seasons' && <SeasonsView st={st} />}
         {view === 'teams' && <TeamsView st={st} />}
+        {view === 'settings' && <SettingsView st={st} />}
       </main>
     </div>
   )
