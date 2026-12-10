@@ -1,6 +1,6 @@
 {
   "name": "kickoff",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "Suivi local des statistiques de sessions Rocket League (API Stats officielle)",
   "main": "./out/main/index.js",
