@@ -1,4 +1,4 @@
-:root { color-scheme: dark; font-family: 'Segoe UI', system-ui, sans-serif; --blue: #1873ff; --orange: #ff8a1f; --muted: #ffffff99; }
+:root { color-scheme: dark; font-family: 'Segoe UI', system-ui, sans-serif; --blue: #1873ff; --orange: #ff8a1f; --muted: #ffffff99; --gutter: 16px; }
 * { box-sizing: border-box; }
 body { margin: 0; color: #fff; min-height: 100vh; background: linear-gradient(135deg, #0a1a3f, #1a0f2e 60%, #3a1608) fixed; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; }
@@ -45,6 +45,8 @@ main { flex: 1; min-width: 0; padding: 48px 30px 22px; }
 .top h2 { margin: 0; flex: 1; font-size: 20px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; } .top h2 span { color: var(--orange); }
 .btn { padding: 11px 22px; border-radius: 30px; background: var(--orange); color: #1a0f2e; font-weight: 800; text-transform: uppercase; }
 .glass { background: #ffffff0f; border: 1px solid #ffffff1f; border-radius: 16px; padding: 16px; }
+/* Gouttière obligatoire entre deux sections empilées : les bordures ne fusionnent plus (les grilles gardent leur gap). */
+main > .glass + .glass { margin-top: var(--gutter); }
 h3 { margin: 0 0 12px; display: flex; justify-content: space-between; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #9cc0ff; } h3 span { color: var(--orange); }
 .muted { color: var(--muted); } .center { text-align: center; }
 .row { display: flex; gap: 12px; align-items: center; }
