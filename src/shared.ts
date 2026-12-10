@@ -4,6 +4,15 @@ import type { GameStatus } from './main/gameConfig'
 import type { Season } from './core/seasons'
 import type { TeamArchive } from './core/group'
 
+/** Équipe enregistrée vue par l'interface : joueurs existants, disponibilité pour le profil actif. */
+export interface TeamInfo {
+  id: string
+  name: string
+  members: ProfileInfo[] // joueurs dont le profil existe encore
+  incomplete: boolean // un profil de l'équipe a été supprimé
+  available: boolean // utilisable : équipe complète dont le profil actif fait partie
+}
+
 export interface ProfileInfo {
   id: string
   name: string // pseudo en jeu
@@ -14,6 +23,7 @@ export interface SessionOptions {
   playlist?: number
   mateIds?: string[]
   team?: string
+  teamId?: string // équipe enregistrée : joueurs et nom viennent de l'équipe (mateIds et team ignorés)
 }
 
 export interface AppState {
@@ -23,6 +33,7 @@ export interface AppState {
   connected: boolean // WebSocket du jeu connecté
   game: GameStatus // config de l'API Stats du jeu (PacketSendRate)
   seasons: Season[] // saisons définies par l'utilisateur, triées par début
+  teams: TeamInfo[] // équipes enregistrées
   current: Session | null
   currentStats: Stats
   currentByMode: ModeStats[] // session en cours, un bloc par mode joué
@@ -44,6 +55,8 @@ export interface KickoffApi {
   closeSeason(id: string): Promise<boolean> // clôture à l'instant présent et remplace ses matchs par des moyennes ; false si déjà close ou session en cours
   reopenSeason(id: string): Promise<boolean>
   removeSeason(id: string): Promise<boolean>
+  createTeam(name: string, memberIds: string[]): Promise<boolean> // équipe de 2 ou 3 profils, non modifiable ; false si nom vide/pris ou profils invalides
+  removeTeam(id: string): Promise<boolean> // les sessions passées sont conservées
   startSession(opts?: SessionOptions): Promise<void>
   stopSession(): Promise<void>
   setMmr(mode: '1v1' | '2v2' | '3v3', mmr: number, player?: string): Promise<boolean> // MMR saisi pendant la session (player = coéquipier, absent = profil suivi) ; false si pas de session, valeur ou joueur invalide
