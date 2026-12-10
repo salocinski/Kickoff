@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMmrPoint, mmrOf, mmrSuggestions, mmrSummary, rankScale, sessionRankModes, TEAM_SIZE, RANK_MODES, rankInfo, rankBands, mmrDeltas } from './ranks'
+import { addMmrPoint, mmrOf, mmrSuggestions, mmrSummary, rankScale, rankDivisions, tierSpan, sessionRankModes, TEAM_SIZE, RANK_MODES, rankInfo, rankBands, mmrDeltas } from './ranks'
 import type { MatchRecord, Session } from './types'
 
 const S: Session = { id: 's', startedAt: 0, matches: [] }
@@ -141,22 +141,33 @@ describe('mmrSummary', () => {
     })
   })
 
-  // KIC-43 : la courbe montre toujours le rang courant et le palier suivant
+  // KIC-43 / KIC-47 : la courbe montre tous les rangs du palier courant, avec les divisions
   describe('rankScale', () => {
-    it('une seule saisie : englobe le début du rang et le palier suivant, avec leurs lignes', () => {
-      const { lo, hi } = rankScale('2v2', 1102, 1102) // Champion I (1075) → Champion II (1195)
-      expect(lo).toBeLessThanOrEqual(1075 - 15)
-      expect(hi).toBeGreaterThanOrEqual(1195 + 15)
-      const starts = rankBands('2v2', lo, hi).filter((b) => b.start >= lo && b.start <= hi).map((b) => b.start)
-      expect(starts).toEqual(expect.arrayContaining([1075, 1195]))
+    it('une seule saisie : englobe tout le palier (Champion I, II, III) et le début du suivant', () => {
+      const { lo, hi } = rankScale('2v2', 1102, 1102) // palier Champion : 1075 → Grand Champion I (1435)
+      expect(lo).toBe(1075 - 15)
+      expect(hi).toBe(1435 + 15)
+      const names = rankBands('2v2', lo, hi).filter((b) => b.start >= lo && b.start <= hi).map((b) => b.rank)
+      expect(names).toEqual(['Champion I', 'Champion II', 'Champion III', 'Grand Champion I'])
     })
-    it('plage large : suit les saisies extrêmes', () => {
-      const { lo, hi } = rankScale('2v2', 700, 1300)
+    it('plage large : du début du palier le plus bas au début du palier suivant le plus haut', () => {
+      const { lo, hi } = rankScale('2v2', 700, 1300) // Argent... (début palier de 700) → Grand Champion I
       expect(lo).toBeLessThanOrEqual(700 - 15)
-      expect(hi).toBeGreaterThanOrEqual(1300 + 15)
+      expect(hi).toBe(1435 + 15)
     })
     it('Supersonic Legend : pas de palier au-dessus, marge seule', () => {
       expect(rankScale('2v2', 1900, 1900).hi).toBe(1915)
+    })
+  })
+
+  describe('tierSpan / rankDivisions', () => {
+    it('palier : début du premier rang et début du palier suivant', () => {
+      expect(tierSpan('2v2', 1102)).toEqual({ start: 1075, end: 1435 })
+      expect(tierSpan('2v2', 1900)).toEqual({ start: 1860, end: null })
+    })
+    it('divisions 2 à 4 de chaque rang dans la plage, sans la division 1', () => {
+      const d = rankDivisions('2v2', 1075, 1195)
+      expect(d.map((x) => [x.rank, x.division, x.start])).toEqual([['Champion I', 2, 1095], ['Champion I', 3, 1128], ['Champion I', 4, 1162]])
     })
   })
 

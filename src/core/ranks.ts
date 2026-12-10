@@ -162,10 +162,28 @@ export function sessionRankModes(s: Session): RankMode[] {
   return RANK_MODES.filter((m) => seen.has(m))
 }
 
-/** Échelle verticale de la courbe : englobe le début du rang du MMR le plus bas et le palier au-dessus du plus haut
- *  (marge de 15), pour que les paliers à atteindre restent visibles même avec une ou deux saisies. */
+/** Échelle verticale de la courbe : englobe tout le palier (ex. Diamant I, II et III) du MMR le plus bas jusqu'au début
+ *  du palier suivant celui du plus haut (marge de 15), pour que tous les rangs d'un palier restent visibles. */
 export function rankScale(mode: RankMode, vmin: number, vmax: number): { lo: number; hi: number } {
-  return { lo: Math.min(vmin, rankBands(mode, vmin, vmin)[0]?.start ?? vmin) - 15, hi: vmax + (rankInfo(mode, vmax).nextRank?.points ?? 0) + 15 }
+  return { lo: tierSpan(mode, vmin).start - 15, hi: (tierSpan(mode, vmax).end ?? vmax) + 15 }
+}
+
+const tierKey = (s: Step) => s.icon.replace(/\d$/, '')
+
+/** Palier (Bronze, Argent, Or…) contenant ce MMR : début de son premier rang et début du palier suivant (null pour Supersonic Legend). */
+export function tierSpan(mode: RankMode, mmr: number): { start: number; end: number | null } {
+  const steps = STEPS[mode]
+  let i = 0
+  while (i + 1 < steps.length && steps[i + 1].start <= mmr) i++
+  const key = tierKey(steps[i])
+  const first = steps.find((s) => tierKey(s) === key)!
+  const next = steps.find((s) => s.start > steps[i].start && tierKey(s) !== key)
+  return { start: first.start, end: next?.start ?? null }
+}
+
+/** Divisions 2 à 4 de chaque rang (la division 1 est la ligne du rang) comprises entre lo et hi. */
+export function rankDivisions(mode: RankMode, lo: number, hi: number): { rank: string; division: number; start: number }[] {
+  return STEPS[mode].filter((s) => s.division >= 2 && s.start >= lo && s.start <= hi).map((s) => ({ rank: s.rank, division: s.division, start: s.start }))
 }
 
 export interface MmrSuggestion { mode: RankMode; mmr: number; at: number }

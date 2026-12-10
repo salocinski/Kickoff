@@ -3,7 +3,7 @@ import logoUrl from './assets/logo.svg'
 import type { AppState } from '../shared'
 import type { MatchRecord, Session, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
-import { mmrDeltas, mmrOf, mmrSuggestions, mmrSummary, rankBands, rankScale, rankInfo, RANK_MODES, sessionRankModes, TEAM_SIZE, type RankMode } from '../core/ranks'
+import { mmrDeltas, mmrOf, mmrSuggestions, mmrSummary, rankBands, rankDivisions, rankScale, rankInfo, RANK_MODES, sessionRankModes, TEAM_SIZE, type RankMode } from '../core/ranks'
 import { mateMatches, memberArchive, teamArchiveOf, teamMatches } from '../core/group'
 import { compareRows, currentAndPrevious } from '../core/compare'
 import { records } from '../core/records'
@@ -688,11 +688,14 @@ function RankCurve({ st }: { st: AppState }) {
   const pts = all.filter((p) => p.mode === m)
   const vals = pts.map((p) => p.mmr), vmin = Math.min(...vals), vmax = Math.max(...vals)
   const { lo, hi } = rankScale(m, vmin, vmax)
-  const W = 900, H = 340, X0 = 200, X1 = 880, Y0 = 20, Y1 = 320
+  const H = Math.min(800, Math.max(340, Math.round((hi - lo) * 1.2) + 40)), W = 930, X0 = 200, X1 = 880, Y0 = 20, Y1 = H - 20
   const yPos = (v: number) => Math.min(Math.max(Y1 - ((v - lo) / (hi - lo || 1)) * (Y1 - Y0), Y0), Y1)
   // repères trop proches (rang contenant le bas de la courbe) : on garde le plus élevé
   const bands = rankBands(m, lo, hi).filter((b) => b.start >= lo).reverse().filter((b, j, a) => a.slice(0, j).every((c) => Math.abs(yPos(c.start) - yPos(b.start)) >= 28)).reverse()
   const y = (v: number) => Y1 - ((v - lo) / (hi - lo || 1)) * (Y1 - Y0)
+  // interlignes des divisions 2 à 4 ; une ligne trop proche d'une autre (< 10 px) est omise, la plus basse l'emporte
+  const gridY = rankBands(m, lo, hi).map((b) => yPos(b.start))
+  const divs = rankDivisions(m, lo, hi).filter((d) => { const yy = yPos(d.start); if (gridY.some((g) => Math.abs(g - yy) < 10)) return false; gridY.push(yy); return true })
   const x = (i: number) => (pts.length === 1 ? (X0 + X1) / 2 : X0 + (i / (pts.length - 1)) * (X1 - X0))
   const last = pts[pts.length - 1]
   const info = rankInfo(m, last.mmr)
@@ -706,6 +709,12 @@ function RankCurve({ st }: { st: AppState }) {
         <small>Évolution du rang · {m}</small>
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Courbe d'évolution du MMR">
           <defs><linearGradient id="cg"><stop offset="0" stopColor="#1873ff" /><stop offset="1" stopColor="#ff8a1f" /></linearGradient></defs>
+          {divs.map((d) => (
+            <g key={d.rank + d.division}>
+              <line x1={X0} x2={X1 + 4} y1={y(d.start)} y2={y(d.start)} stroke="#ffffff12" strokeWidth={1} />
+              <text x={X1 + 8} y={y(d.start) + 3} fill="#9cc0ff77" fontSize={10}>Div {d.division}</text>
+            </g>
+          ))}
           {bands.map((b) => (
             <g key={b.rank}>
               {b.start >= lo && b.start <= hi && <line x1={X0} x2={X1 + 10} y1={y(b.start)} y2={y(b.start)} stroke="#ffffff22" strokeDasharray="4 6" />}
