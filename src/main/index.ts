@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { computeStats, computeStatsByMode, periodStart } from '../core/stats'
 import { MatchTracker } from '../core/tracker'
 import { addSeason, closeSeason, parseDay, removeSeason, reopenSeason } from '../core/seasons'
+import { createTeam, deleteTeam, teamAvailable, teamGroup } from '../core/teams'
 import { addProfile, compactSeason, removeProfile, renameProfile, selectProfile, withSession } from '../core/profiles'
 import type { Session } from '../core/types'
 import type { AppState } from '../shared'
@@ -34,6 +35,13 @@ function state(): AppState {
     connected,
     game,
     seasons: data.seasons,
+    teams: (data.teams ?? []).map((t) => ({
+      id: t.id,
+      name: t.name,
+      members: t.memberIds.flatMap((id) => data.profiles.filter((p) => p.id === id).map(({ id: i, name }) => ({ id: i, name }))),
+      incomplete: t.memberIds.some((id) => !data.profiles.some((p) => p.id === id)),
+      available: teamAvailable(data, t, data.activeProfileId)
+    })),
     current,
     currentStats: computeStats(current?.matches ?? []),
     currentByMode: computeStatsByMode(current?.matches ?? []),
@@ -61,12 +69,15 @@ function connect(): void {
 
 function startSession(opts?: unknown): void {
   if (current || !active()) return
-  const o = (opts && typeof opts === 'object' ? opts : {}) as { playlist?: unknown; mateIds?: unknown; team?: unknown }
+  const o = (opts && typeof opts === 'object' ? opts : {}) as { playlist?: unknown; mateIds?: unknown; team?: unknown; teamId?: unknown }
   const playlist = Number.isInteger(o.playlist) && (o.playlist as number) > 0 ? (o.playlist as number) : 0
+  // équipe enregistrée : joueurs et nom imposés par l'équipe ; indisponible ou inconnue = pas de démarrage
+  const tg = o.teamId === undefined ? null : teamGroup(data, String(o.teamId), data.activeProfileId)
+  if (o.teamId !== undefined && !tg) return
   // coéquipiers : profils existants autres que le profil actif, 2 au plus (3v3)
-  const mates = [...new Set((Array.isArray(o.mateIds) ? o.mateIds : []).map((id) => data.profiles.find((p) => p.id === String(id) && p.id !== data.activeProfileId)?.name).filter((n): n is string => !!n))].slice(0, 2)
-  const team = String(o.team ?? '').trim().slice(0, 64) || [active()!.name, ...mates].join(' & ')
-  current = { id: randomUUID(), startedAt: Date.now(), matches: [], ...(playlist ? { playlist } : {}), ...(mates.length ? { group: { name: team, mates } } : {}) }
+  const mates = tg ? tg.mates : [...new Set((Array.isArray(o.mateIds) ? o.mateIds : []).map((id) => data.profiles.find((p) => p.id === String(id) && p.id !== data.activeProfileId)?.name).filter((n): n is string => !!n))].slice(0, 2)
+  const team = tg ? tg.name : String(o.team ?? '').trim().slice(0, 64) || [active()!.name, ...mates].join(' & ')
+  current = { id: randomUUID(), startedAt: Date.now(), matches: [], ...(playlist ? { playlist } : {}), ...(mates.length ? { group: tg ?? { name: team, mates } } : {}) }
   tracker.setMates(mates)
   tracker.setPlaylist(playlist)
   connect()
@@ -125,6 +136,16 @@ app.whenReady().then(() => {
     push()
     return true
   })
+  // Équipes : communes à tous les profils, créées une fois (non modifiables) et supprimables à tout moment
+  const applyTeams = (next: Data | null): boolean => {
+    if (!next) return false
+    data = next
+    save(data)
+    push()
+    return true
+  }
+  ipcMain.handle('team:create', (_e, name: unknown, ids: unknown) => applyTeams(createTeam(data, String(name ?? ''), Array.isArray(ids) ? ids.map(String) : [], randomUUID())))
+  ipcMain.handle('team:remove', (_e, id: unknown) => applyTeams(deleteTeam(data, String(id))))
   // Saisons : communes à tous les profils, modifiables à tout moment (n'affectent pas les matchs)
   const applySeasons = (next: Data['seasons'] | null): boolean => {
     if (!next) return false

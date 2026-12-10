@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import logoUrl from './assets/logo.svg'
-import type { AppState } from '../shared'
+import type { AppState, TeamInfo } from '../shared'
 import type { MatchRecord, Session, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
 import { mmrDeltas, mmrOf, mmrSuggestions, mmrSummary, rankBands, rankDivisions, rankScale, rankInfo, RANK_MODES, sessionRankModes, TEAM_SIZE, type RankMode } from '../core/ranks'
 import { mateMatches, memberArchive, recentTeams, teamArchiveOf, teamMatches } from '../core/group'
+import { TEAM_MAX } from '../core/teams'
 import { compareRows, currentAndPrevious } from '../core/compare'
 import { records } from '../core/records'
 import { retrospective } from '../core/retro'
@@ -249,22 +250,26 @@ function RankPanel({ s, me, history }: { s: Session; me: string; history: Sessio
 // shortcut: liste des modes proposés au démarrage (ceux connus de la table des noms) ; un mode inconnu reste « Tous les modes »
 const START_MODES = [0, 10, 11, 13, 12, 1, 2, 3]
 
-/** Démarrage : session solo ou de groupe, mode de jeu joué, coéquipiers (profils existants, 2 au plus) et nom d'équipe. */
+/** Démarrage : session solo, de groupe (coéquipiers au choix) ou d'une équipe enregistrée (joueurs fixes), et mode de jeu joué. */
 function StartForm({ st }: { st: AppState }) {
   const k = window.kickoff
   const others = st.profiles.filter((p) => p.id !== st.activeProfileId)
-  const [group, setGroup] = useState(false)
+  const [kind, setKind] = useState<'solo' | 'group' | 'team'>('solo')
   const [playlist, setPlaylist] = useState(0)
   const [mates, setMates] = useState<string[]>([])
   const [team, setTeam] = useState('')
+  const [teamId, setTeamId] = useState('')
   const recent = recentTeams(st.history, others)
+  const chosen = st.teams.find((t) => t.id === teamId) ?? st.teams.find((t) => t.available)
   const toggle = (id: string) => setMates((m) => (m.includes(id) ? m.filter((x) => x !== id) : m.length < 2 ? [...m, id] : m))
+  const why = (t: TeamInfo) => (t.available ? t.members.length + ' joueurs' : t.incomplete ? "indisponible : un joueur n'existe plus" : "indisponible : vous n'en faites pas partie")
   return (
     <>
       <p className="muted">Profil suivi : <b>{st.playerName}</b>. Choisissez le type de session puis démarrez.</p>
       <div className="pills">
-        <button className={group ? 'pill' : 'pill on'} onClick={() => setGroup(false)}>Solo</button>
-        <button className={group ? 'pill on' : 'pill'} onClick={() => setGroup(true)}>Groupe</button>
+        <button className={kind === 'solo' ? 'pill on' : 'pill'} onClick={() => setKind('solo')}>Solo</button>
+        <button className={kind === 'group' ? 'pill on' : 'pill'} onClick={() => setKind('group')}>Groupe</button>
+        <button className={kind === 'team' ? 'pill on' : 'pill'} onClick={() => setKind('team')}>Équipe</button>
       </div>
       <div className="opts">
         <label>Mode de jeu{' '}
@@ -274,7 +279,7 @@ function StartForm({ st }: { st: AppState }) {
         </label>
         {playlist !== 0 && <small className="muted">Les matchs d'un autre mode ne seront pas enregistrés.</small>}
       </div>
-      {group && (others.length === 0 ? (
+      {kind === 'group' && (others.length === 0 ? (
         <p className="muted">Créez d'abord le profil de votre coéquipier (bouton + de la barre latérale).</p>
       ) : (
         <div className="opts">
@@ -294,7 +299,30 @@ function StartForm({ st }: { st: AppState }) {
           <input aria-label="Nom de l'équipe" placeholder="Nom de l'équipe (facultatif)" maxLength={64} value={team} onChange={(e) => setTeam(e.target.value)} />
         </div>
       ))}
-      <button className="btn" disabled={group && mates.length === 0} onClick={() => k.startSession({ playlist, ...(group ? { mateIds: mates, team } : {}) })}>Démarrer la session</button>
+      {kind === 'team' && (st.teams.length === 0 ? (
+        <p className="muted">Aucune équipe enregistrée. Créez-en une dans la page Équipes.</p>
+      ) : (
+        <>
+          <div className="tmlist">
+            {st.teams.map((t) => (
+              <button key={t.id} className={chosen?.id === t.id ? 'tmcard on' : 'tmcard'} disabled={!t.available} onClick={() => setTeamId(t.id)}>
+                <b>{t.name}</b><small>{why(t)}</small>
+              </button>
+            ))}
+          </div>
+          {chosen?.available && (
+            <>
+              <p className="tmnote">Joueurs enregistrés de « {chosen.name} » · non modifiable</p>
+              <div className="tmwho">
+                {chosen.members.map((m) => (
+                  <span key={m.id}><i className="tmav" style={{ background: COLORS[st.profiles.findIndex((p) => p.id === m.id) % COLORS.length] }}>{initials(m.name)}</i>{m.name}{m.id === st.activeProfileId && <small className="tmnote"> (vous)</small>}</span>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      ))}
+      <button className="btn" disabled={(kind === 'group' && mates.length === 0) || (kind === 'team' && !chosen?.available)} onClick={() => k.startSession({ playlist, ...(kind === 'group' ? { mateIds: mates, team } : {}), ...(kind === 'team' && chosen ? { teamId: chosen.id } : {}) })}>Démarrer la session</button>
     </>
   )
 }
@@ -642,18 +670,53 @@ function HistoryView({ st }: { st: AppState }) {
 
 /** Équipes : pour chaque nom d'équipe, stats d'équipe et de chaque joueur (sessions en détail + saisons clôturées). */
 function TeamsView({ st }: { st: AppState }) {
+  const k = window.kickoff
   const ta = st.teamArchive
   const sessions = [...st.history, ...(st.current ? [st.current] : [])].filter((s) => s.group)
-  const names = [...new Set([...sessions.map((s) => s.group!.name), ...Object.values(ta).flatMap((t) => Object.keys(t))])]
+  const saved = new Map(st.teams.map((t) => [t.name, t]))
+  const names = [...new Set([...st.teams.map((t) => t.name), ...sessions.map((s) => s.group!.name), ...Object.values(ta).flatMap((t) => Object.keys(t))])]
   const flat = (r: Record<string, ModeAgg[]>) => Object.values(r).flat()
+  const others = st.profiles.filter((p) => p.id !== st.activeProfileId)
+  const [creating, setCreating] = useState(false)
+  const [tname, setTname] = useState('')
+  const [picked, setPicked] = useState<string[]>([])
+  const [err, setErr] = useState('')
+  const members = [st.activeProfileId, ...picked]
+  const colorOf = (id: string) => COLORS[Math.max(0, st.profiles.findIndex((p) => p.id === id)) % COLORS.length]
+  const pick = (id: string) => setPicked((m) => (m.includes(id) ? m.filter((x) => x !== id) : m.length < TEAM_MAX - 1 ? [...m, id] : m))
+  const create = async () => {
+    if (await k.createTeam(tname, members)) { setCreating(false); setTname(''); setPicked([]); setErr('') }
+    else setErr('Création impossible : nom vide ou déjà pris, ou nombre de joueurs invalide.')
+  }
   return (
     <>
-      <header className="top"><h2>Équipes</h2></header>
-      {names.length === 0 && <section className="glass"><p className="muted">Aucune session de groupe. Choisissez « Groupe » au démarrage d'une session.</p></section>}
+      <header className="top" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h2>Équipes</h2>
+        <button className="pill" disabled={creating || !st.activeProfileId} onClick={() => setCreating(true)}>+ Nouvelle équipe</button>
+      </header>
+      {creating && (
+        <section className="glass">
+          <h3>Nouvelle équipe</h3>
+          {others.length === 0 ? <p className="muted">Créez d'abord un autre profil (bouton + de la barre latérale).</p> : (
+            <div className="opts" style={{ justifyContent: 'flex-start' }}>
+              <input aria-label="Nom de l'équipe" placeholder="Nom de l'équipe" maxLength={64} value={tname} onChange={(e) => setTname(e.target.value)} />
+              <span>Joueurs (2 ou {TEAM_MAX}, vous compris)</span>
+              <label className="chk"><input type="checkbox" checked disabled /> {st.playerName}</label>
+              {others.map((p) => <label key={p.id} className="chk"><input type="checkbox" checked={picked.includes(p.id)} onChange={() => pick(p.id)} /> {p.name}</label>)}
+            </div>
+          )}
+          <p className="tmnote">⚠ Une équipe ne peut plus être modifiée après sa création. Pour corriger, supprimez-la puis recréez-la.</p>
+          {err && <p className="tmnote" role="alert">{err}</p>}
+          <button className="btn" disabled={!tname.trim() || members.length < 2} onClick={create}>Créer l'équipe</button>{' '}
+          <button className="pill" onClick={() => { setCreating(false); setErr('') }}>Annuler</button>
+        </section>
+      )}
+      {names.length === 0 && !creating && <section className="glass"><p className="muted">Aucune équipe. Créez-en une avec « + Nouvelle équipe », ou choisissez « Groupe » au démarrage d'une session.</p></section>}
       {names.map((name) => {
+        const t = saved.get(name)
         const ss = sessions.filter((s) => s.group!.name === name)
         const ms = ss.flatMap((s) => s.matches)
-        const mates = [...new Set([...ss.flatMap((s) => s.group!.mates), ...Object.values(ta).flatMap((t) => Object.keys(t[name] ?? {}))])].filter((n) => n !== st.playerName)
+        const mates = [...new Set([...ss.flatMap((s) => s.group!.mates), ...Object.values(ta).flatMap((x) => Object.keys(x[name] ?? {})), ...(t?.members.map((m) => m.name) ?? [])])].filter((n) => n !== st.playerName)
         const team = computeStats(teamMatches(ms), flat(teamArchiveOf(ta, name, st.playerName)))
         const rows: [string, Stats][] = [
           [st.playerName, computeStats(ms, flat(memberArchive(ta, name, st.playerName)))],
@@ -661,7 +724,11 @@ function TeamsView({ st }: { st: AppState }) {
         ]
         return (
           <section className="glass" key={name}>
-            <h3>{name}</h3>
+            <div className="tmhead">
+              <h3>{name}{t && <small className="tmnote"> · {t.members.length} joueurs · verrouillée{t.incomplete ? " · incomplète : un joueur n'existe plus" : ''}</small>}</h3>
+              {t && <button className="link" onClick={() => { if (confirm("Supprimer l'équipe « " + t.name + " » ?\n\nSes sessions passées sont conservées dans l'historique.")) k.removeTeam(t.id) }}>Supprimer</button>}
+            </div>
+            {t && <div className="tmwho">{t.members.map((m) => <span key={m.id}><i className="tmav" style={{ background: colorOf(m.id) }}>{initials(m.name)}</i>{m.name}</span>)}</div>}
             <p className="muted">{team.matches} matchs · {team.wins} V / {team.losses} D · {pct(team.winRate)}</p>
             <Cells items={perMatch(team)} />
             {rows.map(([n, s]) => (

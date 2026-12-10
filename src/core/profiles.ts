@@ -2,6 +2,7 @@ import type { Session } from './types'
 import { seasonRange, type Season } from './seasons'
 import { aggregateByMode, mergeModeAggs, type ModeAgg } from './stats'
 import { addTeam, type TeamArchive } from './group'
+import { cleanTeams, type Team } from './teams'
 
 export interface Profile {
   id: string
@@ -15,6 +16,7 @@ export interface Data {
   profiles: Profile[]
   activeProfileId: string // '' si aucun profil
   seasons: Season[] // communes à tous les profils
+  teams?: Team[] // équipes enregistrées (joueurs fixes), communes à tous les profils ; absent = aucune
 }
 
 const NUM = ['matches', 'wins', 'goals', 'assists', 'shots', 'saves', 'score', 'playlist'] as const
@@ -59,7 +61,8 @@ export function migrate(raw: unknown, newId: () => string): Data {
       .filter((p) => typeof p?.id === 'string' && typeof p?.name === 'string')
       .map((p) => ({ id: p.id as string, name: p.name as string, sessions: Array.isArray(p.sessions) ? p.sessions : [], ...(cleanArchive(p.archive) ? { archive: cleanArchive(p.archive) } : {}), ...(cleanTeamArchive(p.teamArchive) ? { teamArchive: cleanTeamArchive(p.teamArchive) } : {}) }))
     const active = profiles.some((p) => p.id === r.activeProfileId) ? (r.activeProfileId as string) : (profiles[0]?.id ?? '')
-    return { profiles, activeProfileId: active, seasons }
+    const teams = cleanTeams(r.teams)
+    return { profiles, activeProfileId: active, seasons, ...(teams.length ? { teams } : {}) }
   }
   const name = clean(r.playerName)
   const sessions = Array.isArray(r.sessions) ? (r.sessions as Session[]) : []

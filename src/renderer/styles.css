@@ -11,6 +11,19 @@ button:disabled { opacity: .45; cursor: default; }
 .bubble { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 16px; background: var(--blue); border: 3px solid transparent; }
 .bubble.add { background: none; border: 2px dashed #ffffff55; color: #ffffffaa; font-size: 22px; }
 .bubble.on { border-color: #fff; box-shadow: 0 0 0 4px #1873ff66; }
+/* Équipes enregistrées (KIC-50) */
+.tmlist { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin: 12px 0; }
+.tmcard { padding: 10px 16px; border-radius: 14px; background: #ffffff14; border: 2px solid transparent; text-align: left; min-width: 190px; color: inherit; }
+.tmcard.on { border-color: #fff; background: #ffffff22; }
+.tmcard:disabled { opacity: .45; cursor: not-allowed; }
+.tmcard b { display: block; font-size: 15px; }
+.tmcard small { color: #ffffffaa; }
+.tmnote { color: #ffffffaa; font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.tmwho { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin: 10px 0; }
+.glass .tmwho { justify-content: flex-start; }
+.tmwho span { display: flex; gap: 8px; align-items: center; padding: 6px 12px; border-radius: 20px; background: #0006; }
+.tmav { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 800 10px system-ui; color: #fff; font-style: normal; }
+.tmhead { display: flex; justify-content: space-between; align-items: center; }
 .who { margin-top: 10px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 main { flex: 1; min-width: 0; padding: 48px 30px 22px; }
 .top { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }

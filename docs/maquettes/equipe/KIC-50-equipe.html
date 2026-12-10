@@ -1,0 +1,37 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="app.css"><style>
+body{margin:0;padding:24px;background:#0b1230;display:grid;gap:28px;width:1100px}
+.frame{background:linear-gradient(135deg,#0a1a3f,#1a0f2a 70%,#3a1a0a);border:1px solid #ffffff22;border-radius:16px;padding:22px}
+.cap{color:#ffd24a;font:700 13px system-ui;margin:0 0 10px;letter-spacing:.06em}
+.red{outline:3px solid #ff2a2a;outline-offset:4px;border-radius:14px}
+.tm{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:12px 0}
+.team{padding:10px 16px;border-radius:14px;background:#ffffff14;border:2px solid transparent;text-align:left;min-width:190px}
+.team.on{border-color:#fff;background:#ffffff22}.team b{display:block;font-size:15px}.team small{color:#ffffffaa}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.who{display:flex;gap:14px;justify-content:center;margin:10px 0;flex-wrap:wrap}
+.who span{display:flex;gap:8px;align-items:center;padding:6px 12px;border-radius:20px;background:#0006}
+.av{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:800 10px system-ui;color:#fff}
+.lock{color:#ffffffaa;font-size:12px}.tcard{display:flex;justify-content:space-between;align-items:center}
+.ghost{padding:6px 14px;border-radius:20px;background:#ffffff14;font-size:12px;color:#fff}
+</style></head><body>
+<div class="frame"><p class="cap">1 · DÉMARRAGE — Solo / Groupe / Équipe (nouveauté entourée en rouge)</p>
+<p class="muted" style="text-align:center">Profil suivi : <b>jacky_la_poire</b>. Choisissez le type de session puis démarrez.</p>
+<div class="pills"><span class="pill">Solo</span><span class="pill">Groupe</span><span class="pill on red">Équipe</span></div>
+<div class="opts"><label>Mode de jeu <select class="sel"><option>Doubles classé</option></select></label></div>
+<div class="red" style="padding:10px;margin:8px 0">
+<div class="tm"><div class="team on"><b>Les Lions</b><small>3 joueurs</small></div><div class="team"><b>Duo du soir</b><small>2 joueurs</small></div><div class="team" style="opacity:.45"><b>Team B</b><small>indisponible : vous n'en faites pas partie</small></div></div>
+<p class="lock" style="text-align:center;margin:4px 0">Joueurs enregistrés de « Les Lions » · non modifiable</p>
+<div class="who"><span><i class="av" style="background:#1873ff">JA</i>jacky_la_poire <small class="lock">(vous)</small></span><span><i class="av" style="background:#ff8a1f">MA</i>marc_rl</span><span><i class="av" style="background:#22c55e">LE</i>lea_rl</span></div></div>
+<div style="text-align:center"><span class="btn">Démarrer la session</span></div></div>
+
+<div class="frame"><p class="cap">2 · PAGE ÉQUIPES — création et liste (nouveautés entourées en rouge)</p>
+<header class="top" style="display:flex;justify-content:space-between;align-items:center"><h2>Équipes</h2><span class="ghost red">+ Nouvelle équipe</span></header>
+<section class="glass red" style="margin:10px 0"><h3 style="margin-top:0">Nouvelle équipe</h3>
+<div class="opts" style="justify-content:flex-start"><input placeholder="Nom de l'équipe" value="Les Lions" style="padding:8px 12px;border-radius:20px;background:#0006;border:1px solid #ffffff22;color:#fff">
+<span>Joueurs (2 ou 3, vous compris)</span><label class="chk"><input type="checkbox" checked disabled> jacky_la_poire</label><label class="chk"><input type="checkbox" checked> marc_rl</label><label class="chk"><input type="checkbox" checked> lea_rl</label></div>
+<p class="lock">⚠ Une équipe ne peut plus être modifiée après sa création. Pour corriger, supprimez-la puis recréez-la.</p>
+<span class="btn" style="font-size:13px;padding:8px 18px">Créer l'équipe</span> <span class="ghost">Annuler</span></section>
+<section class="glass"><div class="tcard"><h3 style="margin:0">Les Lions <small class="lock">· 3 joueurs · verrouillée</small></h3><span class="ghost red">Supprimer</span></div>
+<p class="muted">24 matchs · 15 V / 9 D · 63 %</p>
+<div class="who" style="justify-content:flex-start"><span><i class="av" style="background:#1873ff">JA</i>jacky_la_poire</span><span><i class="av" style="background:#ff8a1f">MA</i>marc_rl</span><span><i class="av" style="background:#22c55e">LE</i>lea_rl</span></div>
+<p class="lock">Tableaux de statistiques par joueur et d'équipe : inchangés.</p></section></div>
+</body></html>

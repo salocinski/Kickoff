@@ -27,6 +27,7 @@ export interface PlayerLine {
 export interface Group {
   name: string
   mates: string[]
+  teamId?: string // session d'une équipe enregistrée
 }
 
 /** MMR saisi à la main (l'API Stats n'en envoie pas) ; un point par saisie, par mode classé. */
