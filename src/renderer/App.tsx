@@ -4,6 +4,7 @@ import type { AppState, TeamInfo } from '../shared'
 import type { MatchRecord, Session, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
 import { mmrDeltas, mmrOf, mmrSuggestions, mmrSummary, rankBands, rankDivisions, rankScale, rankInfo, RANK_MODES, sessionRankModes, TEAM_SIZE, type RankMode } from '../core/ranks'
+import { dayAxis } from '../core/curveAxis'
 import { mateMatches, memberArchive, recentTeams, teamArchiveOf, teamMatches } from '../core/group'
 import { TEAM_MAX } from '../core/teams'
 import { compareRows, currentAndPrevious } from '../core/compare'
@@ -825,7 +826,7 @@ function TotalView({ st }: { st: AppState }) {
   )
 }
 
-// shortcut: points espacés régulièrement (ordre des saisies, pas le temps réel) ; toutes les saisies de MMR du profil, sans filtre de période.
+// shortcut: axe en jours joués (une colonne par jour, heure à l'intérieur ; échelle non proportionnelle au temps, voir dayAxis) ; toutes les saisies de MMR du profil, sans filtre de période.
 /** Courbe d'évolution du rang : MMR saisi, rangs officiels en repères, un point par saisie (vert = hausse, rouge = baisse). */
 function RankCurve({ st }: { st: AppState }) {
   const sessions = [...st.history, ...(st.current ? [st.current] : [])]
@@ -837,7 +838,7 @@ function RankCurve({ st }: { st: AppState }) {
   const pts = all.filter((p) => p.mode === m)
   const vals = pts.map((p) => p.mmr), vmin = Math.min(...vals), vmax = Math.max(...vals)
   const { lo, hi } = rankScale(m, vmin, vmax)
-  const H = Math.min(800, Math.max(340, Math.round((hi - lo) * 1.2) + 40)), W = 930, X0 = 200, X1 = 880, Y0 = 20, Y1 = H - 20
+  const AX = 46, H = Math.min(800, Math.max(340, Math.round((hi - lo) * 1.2) + 40)) + AX, W = 930, X0 = 200, X1 = 880, Y0 = 20, Y1 = H - 20 - AX
   const yPos = (v: number) => Math.min(Math.max(Y1 - ((v - lo) / (hi - lo || 1)) * (Y1 - Y0), Y0), Y1)
   // repères trop proches (rang contenant le bas de la courbe) : on garde le plus élevé
   const bands = rankBands(m, lo, hi).filter((b) => b.start >= lo).reverse().filter((b, j, a) => a.slice(0, j).every((c) => Math.abs(yPos(c.start) - yPos(b.start)) >= 28)).reverse()
@@ -845,7 +846,8 @@ function RankCurve({ st }: { st: AppState }) {
   // interlignes des divisions 2 à 4 ; une ligne trop proche d'une autre (< 10 px) est omise, la plus basse l'emporte
   const gridY = rankBands(m, lo, hi).map((b) => yPos(b.start))
   const divs = rankDivisions(m, lo, hi).filter((d) => { const yy = yPos(d.start); if (gridY.some((g) => Math.abs(g - yy) < 10)) return false; gridY.push(yy); return true })
-  const x = (i: number) => (pts.length === 1 ? (X0 + X1) / 2 : X0 + (i / (pts.length - 1)) * (X1 - X0))
+  const axis = dayAxis(pts.map((p) => p.at), X0, X1)
+  const x = (i: number) => axis.xs[i]
   const last = pts[pts.length - 1]
   const info = rankInfo(m, last.mmr)
   return (
@@ -871,6 +873,16 @@ function RankCurve({ st }: { st: AppState }) {
               <text x={64} y={yPos(b.start) + 4} fill="#9cc0ff" fontSize={13}>{b.rank} · {b.start}{b.start > last.mmr ? ` (+${b.start - last.mmr})` : ''}</text>
             </g>
           ))}
+          <g aria-label="Axe des jours joués">
+            <line x1={X0} x2={X1} y1={Y1 + 14} y2={Y1 + 14} stroke="#ffffff44" />
+            {axis.columns.map((c, i) => (
+              <g key={c.label + i}>
+                {i > 0 && <line x1={c.x0} x2={c.x0} y1={Y1 + 8} y2={Y1 + 20} stroke="#ffffff55" strokeDasharray="2 3" />}
+                {i % axis.labelEvery === 0 && <text x={(c.x0 + c.x1) / 2} y={Y1 + 34} textAnchor="middle" fill="#ffffffbb" fontSize={12}>{c.label}</text>}
+                {i > 0 && axis.showGaps && c.gap > 1 && <text x={c.x0} y={Y1 + 48} textAnchor="middle" fill="#9cc0ff" fontSize={11}>+{c.gap} j</text>}
+              </g>
+            ))}
+          </g>
           {pts.length > 1 && <polyline fill="none" stroke="url(#cg)" strokeWidth={4} points={pts.map((p, i) => `${x(i)},${y(p.mmr)}`).join(' ')} />}
           {pts.map((p, i) => (
             <circle key={p.at + '-' + i} cx={x(i)} cy={y(p.mmr)} r={i === pts.length - 1 ? 9 : 6} fill={i === 0 ? '#1873ff' : p.mmr >= pts[i - 1].mmr ? '#22c55e' : '#ef4444'} stroke="#fff" strokeWidth={i === pts.length - 1 ? 3 : 1}>
