@@ -46,7 +46,7 @@ main { flex: 1; min-width: 0; padding: 48px 30px 22px; }
 .btn { padding: 11px 22px; border-radius: 30px; background: var(--orange); color: #1a0f2e; font-weight: 800; text-transform: uppercase; }
 .glass { background: #ffffff0f; border: 1px solid #ffffff1f; border-radius: 16px; padding: 16px; }
 /* Gouttière obligatoire entre deux sections empilées : les bordures ne fusionnent plus (les grilles gardent leur gap). */
-main > .glass + .glass { margin-top: var(--gutter); }
+main > .glass + .glass, main > .split + .glass { margin-top: var(--gutter); }
 h3 { margin: 0 0 12px; display: flex; justify-content: space-between; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #9cc0ff; } h3 span { color: var(--orange); }
 .muted { color: var(--muted); } .center { text-align: center; }
 .row { display: flex; gap: 12px; align-items: center; }
