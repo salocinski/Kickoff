@@ -1,4 +1,5 @@
-import type { Session } from './types'
+import type { MmrPoint, Session } from './types'
+import { RANK_MODES } from './ranks'
 import { seasonRange, type Season } from './seasons'
 import { aggregateByMode, mergeModeAggs, type ModeAgg } from './stats'
 import { addTeam, type TeamArchive } from './group'
@@ -11,6 +12,7 @@ export interface Profile {
   archive?: Record<string, ModeAgg[]> // id de saison clôturée → totaux par mode (le détail des matchs a été supprimé)
   teamArchive?: TeamArchive // idem pour les sessions de groupe, par équipe et par joueur
   hidden?: boolean // masqué de la barre latérale (sauf s'il est suivi) ; jamais vrai pour le profil principal
+  mmr?: MmrPoint[] // MMR de départ saisi dans les Paramètres : au plus une valeur par mode, hors session (sert de base à la lecture auto et à la reprise)
 }
 
 export interface Data {
@@ -48,6 +50,13 @@ function cleanTeamArchive(raw: unknown): TeamArchive | undefined {
   return Object.keys(out).length ? out : undefined
 }
 
+/** MMR de profil lu du fichier : une valeur valide par mode au plus (la plus récente) ; undefined si rien de valide. */
+function cleanMmr(raw: unknown): MmrPoint[] | undefined {
+  const ok = (Array.isArray(raw) ? raw : []).filter((x) => x && RANK_MODES.includes(x.mode) && Number.isInteger(x.mmr) && x.mmr >= 0 && x.mmr <= 3000 && Number.isFinite(x.at))
+  const out = RANK_MODES.flatMap((mode) => ok.filter((x) => x.mode === mode).sort((a, b) => b.at - a.at).slice(0, 1).map((x) => ({ at: x.at, mode, mmr: x.mmr })))
+  return out.length ? out : undefined
+}
+
 const MAX_NAME = 64
 const clean = (n: unknown) => String(n ?? '').trim().slice(0, MAX_NAME)
 const taken = (d: Data, name: string, exceptId = '') =>
@@ -62,7 +71,7 @@ export function migrate(raw: unknown, newId: () => string): Data {
   if (Array.isArray(r.profiles)) {
     const profiles = (r.profiles as Partial<Profile>[])
       .filter((p) => typeof p?.id === 'string' && typeof p?.name === 'string')
-      .map((p) => ({ id: p.id as string, name: p.name as string, sessions: Array.isArray(p.sessions) ? p.sessions : [], ...(p.hidden === true ? { hidden: true } : {}), ...(cleanArchive(p.archive) ? { archive: cleanArchive(p.archive) } : {}), ...(cleanTeamArchive(p.teamArchive) ? { teamArchive: cleanTeamArchive(p.teamArchive) } : {}) }))
+      .map((p) => ({ id: p.id as string, name: p.name as string, sessions: Array.isArray(p.sessions) ? p.sessions : [], ...(p.hidden === true ? { hidden: true } : {}), ...(cleanArchive(p.archive) ? { archive: cleanArchive(p.archive) } : {}), ...(cleanTeamArchive(p.teamArchive) ? { teamArchive: cleanTeamArchive(p.teamArchive) } : {}), ...(cleanMmr(p.mmr) ? { mmr: cleanMmr(p.mmr) } : {}) }))
     const active = profiles.some((p) => p.id === r.activeProfileId) ? (r.activeProfileId as string) : (profiles[0]?.id ?? '')
     const teams = cleanTeams(r.teams)
     const main = profiles.some((p) => p.id === r.mainProfileId) ? { mainProfileId: r.mainProfileId as string } : {}
@@ -99,6 +108,13 @@ export function removeProfile(d: Data, id: string): Data | null {
   if (d.mainProfileId === id && d.profiles.length > 1) return null
   const profiles = d.profiles.filter((p) => p.id !== id)
   return { ...d, profiles, activeProfileId: d.activeProfileId === id ? (profiles[0]?.id ?? '') : d.activeProfileId }
+}
+
+/** Enregistre le MMR de départ d'un profil pour un mode (remplace l'ancien) ; null si le profil n'existe pas, le mode est inconnu ou la valeur n'est pas un entier de 0 à 3000. */
+export function setProfileMmr(d: Data, id: string, mode: unknown, mmr: unknown, at: number): Data | null {
+  if (!d.profiles.some((p) => p.id === id) || !RANK_MODES.includes(mode as MmrPoint['mode']) || typeof mmr !== 'number' || !Number.isInteger(mmr) || mmr < 0 || mmr > 3000) return null
+  const point = { at, mode: mode as MmrPoint['mode'], mmr }
+  return { ...d, profiles: d.profiles.map((p) => (p.id === id ? { ...p, mmr: [...(p.mmr ?? []).filter((x) => x.mode !== point.mode), point] } : p)) }
 }
 
 /** Désigne le profil principal (il redevient visible dans la barre latérale) ; null si le profil n'existe pas. */

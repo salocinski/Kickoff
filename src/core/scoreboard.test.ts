@@ -66,4 +66,9 @@ describe('lastMmr', () => {
     expect(lastMmr(S(5, 900), [], '2v2', 'Mate')).toBeUndefined()
     expect(lastMmr(S(5, 900), [], '3v3')).toBeUndefined()
   })
+  it('le MMR de départ du profil sert de base s’il est le plus récent', () => {
+    const base = [{ at: 9, mode: '2v2' as const, mmr: 1000 }]
+    expect(lastMmr({ ...S(5, 900), mmr: [] }, [S(1, 800)], '2v2', '', base)).toBe(1000)
+    expect(lastMmr(S(20, 900), [], '2v2', '', base)).toBe(900)
+  })
 })
