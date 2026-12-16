@@ -105,12 +105,16 @@ const PERIODS: [Period, string][] = [['session', 'Session'], ['day', 'Jour'], ['
 const pastMatches = (st: AppState): MatchRecord[] => st.history.flatMap((s) => s.matches)
 
 /** Onglets par mode + filtre de période ; `session` = matchs de la session en cours (null si aucune). */
-function Explorer({ session, past, seasons, archive, side, withAll, defaultPeriod = 'session' }: {
+/** Une ligne du tableau de groupe : les matchs d'un joueur (ou de l'équipe) et ses totaux archivés. */
+interface Row { label: string; session: MatchRecord[]; past: MatchRecord[]; archive: Record<string, ModeAgg[]> }
+
+function Explorer({ session, past, seasons, archive, side, rows, withAll, defaultPeriod = 'session' }: {
   session: MatchRecord[] | null
   past: MatchRecord[]
   seasons: Season[]
   archive: Record<string, ModeAgg[]> // saisons clôturées : totaux par mode (comptent dans Total et Saison)
   side?: ReactNode
+  rows?: Row[] // tableau façon scoreboard : mêmes mode et période que l'explorateur
   withAll?: boolean
   defaultPeriod?: Period
 }) {
@@ -121,9 +125,14 @@ function Explorer({ session, past, seasons, archive, side, withAll, defaultPerio
   const p = periods.some(([x]) => x === period) ? period : periods[0][0]
   const bySeason = sortSeasons(seasons).reverse() // plus récente d'abord
   const sid = bySeason.some((s) => s.id === seasonId) ? seasonId : (currentSeason(seasons, Date.now()) ?? bySeason[0])?.id ?? ''
-  const all = [...past, ...(session ?? [])]
-  const ms = p === 'session' ? (session ?? []) : p === 'season' ? inSeason(all, seasons, sid) : inPeriod(all, p, Date.now())
-  const extra = p === 'total' ? Object.values(archive).flat() : p === 'season' ? (archive[sid] ?? []) : []
+  const scope = (se: MatchRecord[] | null, pa: MatchRecord[], ar: Record<string, ModeAgg[]>) => {
+    const all = [...pa, ...(se ?? [])]
+    return {
+      ms: p === 'session' ? (se ?? []) : p === 'season' ? inSeason(all, seasons, sid) : inPeriod(all, p, Date.now()),
+      extra: p === 'total' ? Object.values(ar).flat() : p === 'season' ? (ar[sid] ?? []) : []
+    }
+  }
+  const { ms, extra } = scope(session, past, archive)
   const byMode = computeStatsByMode(ms, extra)
   const tabs = [...(withAll && byMode.length ? [{ playlist: ALL, stats: computeStats(ms, extra) }] : []), ...byMode]
   const shown = tabs.find((t) => t.playlist === mode) ?? tabs[0]
@@ -149,6 +158,11 @@ function Explorer({ session, past, seasons, archive, side, withAll, defaultPerio
           )}
         </div>
       </div>
+      {rows && shown && <Scoreboard rows={rows.map((r) => {
+        const x = scope(r.session, r.past, r.archive)
+        const pick = shown.playlist !== ALL
+        return { label: r.label, s: computeStats(pick ? x.ms.filter((m) => m.playlist === shown.playlist) : x.ms, pick ? x.extra.filter((a) => a.playlist === shown.playlist) : x.extra) }
+      })} />}
       <div className={side ? 'split' : undefined}>
         {shown ? (
           <ModeDetail name={shown.playlist === ALL ? 'Tous les modes' : playlistName(shown.playlist)} s={shown.stats} diff={goalDiff(shown.playlist === ALL ? ms : ms.filter((m) => m.playlist === shown.playlist))} />
@@ -328,24 +342,40 @@ function StartForm({ st }: { st: AppState }) {
   )
 }
 
-/** Session de groupe : même explorateur, vu par joueur ou par équipe (stats additionnées). */
+/** Tableau façon scoreboard : une ligne par entrée (Équipe puis joueurs), colonnes = stats de l'explorateur. */
+function Scoreboard({ rows }: { rows: { label: string; s: Stats }[] }) {
+  const cols = perMatch(rows[0].s).map(([k]) => k)
+  return (
+    <section className="glass">
+      <table className="board">
+        <thead><tr><th>Joueur</th><th>Matchs</th><th>Victoires</th>{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+        <tbody>
+          {rows.map(({ label, s }, i) => (
+            <tr key={i} className={i === 0 ? 'team' : undefined}>
+              <th>{label}</th><td>{s.matches}</td><td>{pct(s.winRate)} <small>({s.wins} V / {s.losses} D)</small></td>
+              {perMatch(s).map(([k, v]) => <td key={k}>{v}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
+/** Session de groupe : tableau Équipe + joueurs (ordre alphabétique) et explorateur de l'équipe (stats additionnées). */
 function GroupExplorer({ st }: { st: AppState }) {
   const s = st.current!
   const g = s.group!
-  const [who, setWho] = useState('*') // '*' = équipe, '' = moi, sinon pseudo du coéquipier
   const pastTeam = st.history.filter((x) => x.group?.name === g.name).flatMap((x) => x.matches)
-  const v =
-    who === '*' ? { session: teamMatches(s.matches), past: teamMatches(pastTeam), archive: teamArchiveOf(st.teamArchive, g.name, st.playerName) }
-    : who === '' ? { session: s.matches, past: pastMatches(st), archive: st.archive }
-    : { session: mateMatches(s.matches, who), past: mateMatches(pastTeam, who), archive: memberArchive(st.teamArchive, g.name, who) }
-  const tabs: [string, string][] = [['*', 'Équipe'], ['', st.playerName], ...g.mates.map((m): [string, string] => [m, m])]
+  const team: Row = { label: 'Équipe', session: teamMatches(s.matches), past: teamMatches(pastTeam), archive: teamArchiveOf(st.teamArchive, g.name, st.playerName) }
+  const players: Row[] = [
+    { label: st.playerName, session: s.matches, past: pastMatches(st), archive: st.archive },
+    ...g.mates.map((m) => ({ label: m, session: mateMatches(s.matches, m), past: mateMatches(pastTeam, m), archive: memberArchive(st.teamArchive, g.name, m) }))
+  ].sort((x, y) => x.label.localeCompare(y.label, 'fr', { sensitivity: 'base' }))
   return (
     <>
       <p className="muted">Groupe <b>{g.name}</b></p>
-      <div className="pills">
-        {tabs.map(([k, label]) => <button key={k} className={k === who ? 'pill on' : 'pill'} onClick={() => setWho(k)}>{label}</button>)}
-      </div>
-      <Explorer key={who} session={v.session} past={v.past} seasons={st.seasons} archive={v.archive} side={<Bilan matches={s.matches} />} />
+      <Explorer session={team.session} past={team.past} seasons={st.seasons} archive={team.archive} rows={[team, ...players]} side={<Bilan matches={s.matches} />} />
     </>
   )
 }

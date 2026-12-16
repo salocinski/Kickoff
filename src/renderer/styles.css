@@ -159,3 +159,6 @@ body.is-hud { min-height: 0; height: 100vh; overflow: hidden; background: #0a103
 .hudbody .dots { justify-content: flex-start; margin: 6px 0 0; }
 .hudbody .mmr.sm { font-size: 18px; margin-top: 10px; }.hudbody .cells { gap: 6px; margin-top: 8px; }
 .hudbody .cell { padding: 6px 4px; } .hudbody .cell b { font-size: 16px; } .hudbody .cell small { font-size: 9px; }.hudbody .cells { grid-template-columns: repeat(3, minmax(0, 1fr)); } .hudbody .cell small { letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }.rail img.logo { display: block; margin-bottom: 6px; }
+.board { width: 100%; border-collapse: collapse; font-size: 13px; } .board th, .board td { padding: 8px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid #ffffff1a; }
+.board th:first-child { text-align: left; } .board thead th { font-size: 11px; font-weight: 600; color: var(--muted); } .board tr.team th, .board tr.team td { font-weight: 800; background: #ffffff14; } .board tbody tr:last-child > * { border-bottom: 0; } .board small { color: var(--muted); }
+.glass:has(> .board) { overflow-x: auto; margin-bottom: var(--gutter); }
