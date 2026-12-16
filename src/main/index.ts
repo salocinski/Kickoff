@@ -10,7 +10,9 @@ import type { Session } from '../core/types'
 import type { AppState } from '../shared'
 import { backup, eraseBackups, exportTo, load, readBackup, save, type Data } from './store'
 import { configureGame, findGameDir, gameStatus, type GameStatus } from './gameConfig'
-import { addMmrPoint } from '../core/ranks'
+import { addMmrPoint, TEAM_SIZE } from '../core/ranks'
+import { lastMmr, parseRow, planMmr, rankModeOf, type Roster } from '../core/scoreboard'
+import { readScoreboard } from './scoreboardOcr'
 
 const STATS_URL = 'ws://localhost:49124' // API Stats officielle de Rocket League : WebPort (49123 = TCP brut)
 let data: Data
@@ -119,6 +121,33 @@ function stopSession(): void {
   push()
 }
 
+// MMR automatique : à la fin d'un match, lit la variation de chaque joueur suivi sur le tableau des scores (capture + OCR).
+// Le tableau apparaît quelques secondes après la fin : plusieurs essais ; une nouvelle fin de match annule la lecture en cours.
+// shortcut: 2v2 seulement (zones calibrées sur ce mode) ; l'écriture est automatique, la correction passe par la saisie manuelle du MMR.
+let autoRun = 0
+async function autoMmr(r: Roster): Promise<void> {
+  const mode = rankModeOf(r.playlist)
+  if (!current || mode !== '2v2') return
+  const run = ++autoRun
+  const size = TEAM_SIZE[mode]
+  const done = new Set<string>()
+  for (let i = 0; i < 10 && run === autoRun && current; i++) {
+    await new Promise((res) => setTimeout(res, i === 0 ? 4000 : 3000))
+    if (run !== autoRun || !current) return
+    const rows = await readScoreboard(r.team, size).catch(() => null)
+    if (!rows) continue
+    const past = active()?.sessions ?? []
+    const tracked = [{ name: active()?.name ?? '', key: '' }, ...(current.group?.mates ?? []).map((n) => ({ name: n, key: n }))]
+    const todo = tracked.filter((t) => !done.has(t.key)).map((t) => ({ ...t, base: lastMmr(current!, past, mode, t.key) }))
+    for (const u of planMmr(r, rows.map(parseRow), todo, size)) {
+      const next = addMmrPoint(current, mode, u.mmr, Date.now(), u.key || undefined)
+      if (next) { current = next; done.add(u.key) }
+    }
+    if (done.size) { save(withSession(data, data.activeProfileId, current)); push() }
+    if (done.size === tracked.length) return
+  }
+}
+
 app.whenReady().then(() => {
   data = startOnMain(ensureMain(load())) // l'application revient toujours au profil principal
   openAtLogin = app.getLoginItemSettings().openAtLogin
@@ -133,6 +162,7 @@ app.whenReady().then(() => {
       push()
     }
   })
+  tracker.onRoster = (r) => void autoMmr(r)
   ipcMain.handle('state:get', state)
   // Profils : verrouillés pendant une session (le suivi appartient au profil actif)
   const apply = (next: Data | null): boolean => {
