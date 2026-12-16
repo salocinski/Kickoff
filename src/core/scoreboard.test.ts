@@ -51,10 +51,15 @@ describe('planMmr', () => {
     expect(planMmr(win, rowsWin, [{ name: 'Salocinski', key: '' }], 2)).toEqual([{ key: '', mmr: 910 }])
     expect(planMmr(loss, [parseRow('-11'), parseRow('-10')], [{ name: 'Salocinski', key: '' }], 2)).toEqual([])
   })
-  it('contrôles : signe contraire au résultat, total incohérent, ligne ambiguë', () => {
+  it('contrôles : signe contraire au résultat, ligne ambiguë', () => {
     expect(planMmr(loss, rowsWin, [{ name: 'Salocinski', key: '', base: 910 }], 2)).toEqual([])
-    expect(planMmr(win, rowsWin, [{ name: 'Salocinski', key: '', base: 850 }], 2)).toEqual([])
     expect(planMmr({ ...win, players: win.players.slice(1) }, rowsWin, [{ name: 'Mate', key: 'Mate', base: 906 }], 2)).toEqual([])
+  })
+})
+
+describe('planMmr : base périmée', () => {
+  it('le total lu prime sur base + variation', () => {
+    expect(planMmr(win, [parseRow('+15 921.i.'), parseRow('+10 910 .W')], [{ name: 'Salocinski', key: '', base: 850 }], 2)).toEqual([{ key: '', mmr: 910 }])
   })
 })
 

@@ -11,7 +11,7 @@ import type { AppState } from '../shared'
 import { backup, eraseBackups, exportTo, load, readBackup, save, type Data } from './store'
 import { configureGame, findGameDir, gameStatus, type GameStatus } from './gameConfig'
 import { addMmrPoint, TEAM_SIZE } from '../core/ranks'
-import { lastMmr, parseRow, planMmr, rankModeOf, type Roster } from '../core/scoreboard'
+import { lastMmr, parseRow, planMmr, rankModeOf, rowOf, type Roster } from '../core/scoreboard'
 import { readScoreboard } from './scoreboardOcr'
 
 const STATS_URL = 'ws://localhost:49124' // API Stats officielle de Rocket League : WebPort (49123 = TCP brut)
@@ -56,6 +56,7 @@ function state(): AppState {
     settings: { autoHud: data.settings?.autoHud === true, openAtLogin },
     playerName: active()?.name ?? '',
     connected,
+    autoMmr: autoMmrStatus,
     game,
     seasons: data.seasons,
     teams: (data.teams ?? []).map((t) => ({
@@ -100,6 +101,7 @@ function startSession(opts?: unknown): void {
   // coéquipiers : profils existants autres que le profil actif, 2 au plus (3v3)
   const mates = tg ? tg.mates : [...new Set((Array.isArray(o.mateIds) ? o.mateIds : []).map((id) => data.profiles.find((p) => p.id === String(id) && p.id !== data.activeProfileId)?.name).filter((n): n is string => !!n))].slice(0, 2)
   const team = tg ? tg.name : String(o.team ?? '').trim().slice(0, 64) || [active()!.name, ...mates].join(' & ')
+  autoMmrStatus = ''
   current = { id: randomUUID(), startedAt: Date.now(), matches: [], ...(playlist ? { playlist } : {}), ...(mates.length ? { group: tg ?? { name: team, mates } } : {}) }
   tracker.setMates(mates)
   tracker.setPlaylist(playlist)
@@ -125,25 +127,31 @@ function stopSession(): void {
 // Le tableau apparaît quelques secondes après la fin : plusieurs essais ; une nouvelle fin de match annule la lecture en cours.
 // shortcut: 2v2 seulement (zones calibrées sur ce mode) ; l'écriture est automatique, la correction passe par la saisie manuelle du MMR.
 let autoRun = 0
+let autoMmrStatus = '' // dernier état de la lecture automatique, affiché dans l'interface
+const say = (msg: string): void => { autoMmrStatus = msg; console.log('[MMR auto] ' + msg); push() }
 async function autoMmr(r: Roster): Promise<void> {
   const mode = rankModeOf(r.playlist)
-  if (!current || mode !== '2v2') return
+  if (!current) return
+  if (mode !== '2v2') return say('ignoré : playlist ' + r.playlist + ' (seul le 2v2 classé est lu)')
   const run = ++autoRun
   const size = TEAM_SIZE[mode]
   const done = new Set<string>()
   for (let i = 0; i < 10 && run === autoRun && current; i++) {
     await new Promise((res) => setTimeout(res, i === 0 ? 4000 : 3000))
     if (run !== autoRun || !current) return
-    const rows = await readScoreboard(r.team, size).catch(() => null)
-    if (!rows) continue
+    const read = await readScoreboard(r.team, size).catch((e) => ({ error: String(e) }))
+    if ('error' in read) { say('essai ' + (i + 1) + '/10 : ' + read.error); continue }
+    const rows = read.rows
     const past = active()?.sessions ?? []
     const tracked = [{ name: active()?.name ?? '', key: '' }, ...(current.group?.mates ?? []).map((n) => ({ name: n, key: n }))]
     const todo = tracked.filter((t) => !done.has(t.key)).map((t) => ({ ...t, base: lastMmr(current!, past, mode, t.key, data.profiles.find((p) => p.name.toLowerCase() === t.name.toLowerCase())?.mmr) }))
-    for (const u of planMmr(r, rows.map(parseRow), todo, size)) {
+    const plan = planMmr(r, rows.map(parseRow), todo, size)
+    if (!plan.length) say('essai ' + (i + 1) + '/10 : rien d’exploitable — lu ' + JSON.stringify(rows) + ' ; ' + (r.won ? 'victoire' : 'défaite') + ' ; lignes ' + todo.map((t) => t.name + '=' + (rowOf(r, t.name, size) ?? 'introuvable')).join(', '))
+    for (const u of plan) {
       const next = addMmrPoint(current, mode, u.mmr, Date.now(), u.key || undefined)
       if (next) { current = next; done.add(u.key) }
     }
-    if (done.size) { save(withSession(data, data.activeProfileId, current)); push() }
+    if (done.size) { save(withSession(data, data.activeProfileId, current)); say('MMR mis à jour (' + done.size + '/' + tracked.length + ')') }
     if (done.size === tracked.length) return
   }
 }
