@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>KIC-63 — Maquette : session en cours, tableau</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="app.css">
+<style>
+/* Maquette uniquement : barre de choix, ligne live, ↻ en haut à droite, colonnes groupées */
+main { max-width: 1240px; margin: 0 auto; padding-top: 18px; }
+.mq { position: sticky; top: 0; z-index: 5; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 10px 14px; margin: 0 0 16px; background: #0a1030ee; border: 1px solid #ffffff2a; border-radius: 14px; }
+.mq b { font-size: 13px; } .mq label { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; } .mq input { flex: none; max-width: none; }
+.mq .pills { margin: 0 0 0 auto; }
+.desc { color: var(--muted); font-size: 13px; margin: 0 0 14px; } .desc b { color: #fff; }
+.hud.g { grid-template-columns: 1.5fr 1fr; }
+.cartouche.g .rf { top: 12px; bottom: auto; right: 12px; width: 30px; height: 30px; font-size: 16px; }
+.cartouche.g h4, .card h4 { margin: 0 0 4px; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #9cc0ff; }
+.bigline { font-size: 24px; font-weight: 900; } .bigline i { font-style: normal; font-size: 13px; font-weight: 800; color: #4ade80; margin-left: 8px; }
+.cells.six { grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 12px; } .cells.six .cell { padding: 10px 4px; } .cells.six .cell b { font-size: 20px; } .cells.six .cell small { font-size: 9px; letter-spacing: 0; }
+.dots { display: flex; gap: 5px; margin-top: 10px; } .dots i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 800; } .dots i.v { background: #16a34a; } .dots i.d { background: #dc2626; }
+.rk { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #ffffff1a; font-size: 12px; color: var(--muted); } .rk b { color: #fff; }
+.live { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 0 #ef4444aa; animation: pulse 1.6s infinite; } @keyframes pulse { 70% { box-shadow: 0 0 0 9px #ef444400; } 100% { box-shadow: 0 0 0 0 #ef444400; } }
+.sc { font-size: 30px; font-weight: 900; } .sc .b { color: #5b9bff; } .sc .o { color: var(--orange); } .clock { font-size: 18px; font-weight: 700; color: var(--muted); }
+.board th.sep, .board td.sep { border-left: 1px solid #ffffff26; } .board thead tr.grp th { text-align: center; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #9cc0ff; border-bottom: 0; padding-bottom: 0; }
+.board td.lv { color: #fff; font-weight: 700; } .board tr.opp th, .board tr.opp td { color: #ffffff66; font-weight: 400; } .board td.na { color: #ffffff44; }
+.pcards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 12px; align-items: start; }
+.pcards .card h4 { display: flex; justify-content: space-between; font-size: 13px; letter-spacing: 1px; color: #fff; } .pcards .card h4 em { font-style: normal; color: var(--orange); font-size: 11px; }
+.lvl { margin-top: 10px; } .lvl > small { margin-bottom: 4px; } .lvl .cells { margin-top: 0; grid-template-columns: repeat(5, 1fr); gap: 6px; } .lvl .cell { padding: 7px 2px; } .lvl .cell b { font-size: 17px; } .lvl .cell small { font-size: 8px; letter-spacing: 0; }
+.lvl.live .cell { background: #1873ff33; border: 1px solid #1873ff66; }
+.chips { display: flex; gap: 10px; flex-wrap: wrap; margin-left: auto; } .chip { background: #0006; border-radius: 12px; padding: 8px 12px; font-size: 12px; } .chip b { margin-right: 6px; } .chip span { color: var(--muted); margin-left: 8px; }
+.line { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 13px; } .line .score { font-weight: 700; } .line b.w { color: #4ade80; } .line b.x { color: #f87171; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.note { margin-top: 16px; font-size: 12px; color: var(--muted); } 
+.hide { display: none; }
+.badge { padding: 6px 12px; border-radius: 20px; background: #1873ff33; border: 1px solid #1873ff66; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; margin-right: 6px; }
+.rk2 { display: grid; gap: 8px; margin-top: 12px; } .rk2 .r { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; background: #0006; border-radius: 10px; font-size: 12px; color: var(--muted); } .rk2 .r b { color: #fff; } .rk2 .r .who { color: #fff; font-weight: 700; min-width: 86px; } .perso { margin-top: 10px; font-size: 11px; color: var(--muted); } .perso b { color: #fff; }
+
+.board.wide { font-size: 12.5px; } .board.wide th, .board.wide td { padding: 8px 7px; }
+.board tbody th small { display: inline; margin-left: 6px; color: var(--muted); text-transform: none; letter-spacing: 0; }
+</style></head>
+<body><div class="app"><main>
+
+<div class="mq">
+  <b>Maquette KIC-63 · Session en cours, version tableau — données fictives</b>
+  <div class="pills" role="group" aria-label="Type de session">
+    <button class="pill on" data-m="group">Session de groupe</button>
+    <button class="pill" data-m="team">Session d'équipe 2v2</button>
+  </div>
+</div>
+
+<header class="top"><h2>Session en cours <span id="ttl"></span></h2>
+  <div class="acts"><span class="badge" id="badge">Équipe enregistrée · joueurs fixes</span> <button class="pill">Mini-HUD</button> <button class="btn">Arrêter</button></div></header>
+
+<div class="hud g">
+  <div class="card cartouche g">
+    <h4 id="gh"></h4>
+    <div class="bigline" id="gbig"></div>
+    <div class="cells six" id="gcells"></div>
+    <div class="dots"><i class="v">V</i><i class="v">V</i><i class="d">D</i><i class="v">V</i><i class="d">D</i><i class="v">V</i></div>
+    <div class="perso" id="perso"></div>
+    <button class="rf" title="Mettre à jour le MMR (si la lecture automatique a échoué)" aria-label="Mettre à jour le MMR">↻</button>
+  </div>
+  <div class="card">
+    <h4>Session · 5 matchs</h4>
+    <div class="bigline">60 % <i>3 V / 2 D</i></div>
+    <small style="margin-top:4px">Doubles classé · depuis 19 h 42</small>
+    <div class="rk2"><div class="r"><span class="who">Hennyun</span><span><b>Diamant II · Div. I</b></span><span><b>912</b> MMR <b style="color:#4ade80">▲ +9</b></span><span>Prochain : <b>+24</b></span></div><div class="r"><span class="who">Salocinski</span><span><b>Diamant I · Div. IV</b></span><span><b>900</b> MMR <b style="color:#f87171">▼ -10</b></span><span>Prochain : <b>+37</b></span></div></div>
+  </div>
+</div>
+
+<section class="glass" style="overflow-x:auto">
+  <h3>Statistiques par joueur <span id="h3r"></span></h3>
+  <table class="board wide" id="t"></table>
+</section>
+
+<div class="two"><section class="card" id="last"></section><section class="card" id="bilan"></section></div>
+
+<p class="note" id="note"></p>
+</main></div>
+<script>
+var COLS = ['Matchs','Victoires','Buts','Passes','Arrêts','Tirs','Précision','Points'];
+var SESSION = [['Équipe',[5,'60 %','2,2','1,6','2','6','37 %',536]],['Hennyun',[5,'60 %','1,4','0,6','0,8','3,6','39 %',322]],['Salocinski',[5,'60 %','0,8','1','1,2','2,4','33 %',214]]];
+var M = {
+  group: { ttl: '· Groupe « Salocinski & Hennyun » · Doubles classé', badge: false,
+    gh: 'Stats globales · Salocinski', gbig: '54 % <i>672 V / 576 D</i> <small style="display:inline;margin-left:8px">1 248 matchs · tous modes</small>',
+    cells: [['Buts / match','1,1'],['Passes / match','0,6'],['Tirs / match','3,2'],['Précision','34 %'],['Arrêts / match','1,4'],['Points / match','233']],
+    perso: '', glob: 'Global personnel (tous matchs, tous modes)', h3r: 'Ligne Équipe = matchs joués ensemble',
+    G: [['Équipe',[214,'58 %','2,3','1,3','2,3','6,6','35 %',534],'ensemble'],['Hennyun',[1102,'52 %','1,2','0,7','0,9','3,4','35 %',301]],['Salocinski',[1248,'54 %','1,1','0,6','1,4','3,2','34 %',233]]],
+    note: 'Session de groupe : joueurs choisis au démarrage. Le tableau du bas remplace les cartes équipe et joueurs ; la ligne Équipe additionne les joueurs suivis. Globaux personnels = tous les matchs du joueur, tous modes, saisons clôturées comprises.' },
+  team: { ttl: '· Équipe « Les Duo » · Doubles classé', badge: true,
+    gh: 'Stats globales · Équipe « Les Duo »', gbig: '58 % <i>124 V / 90 D</i> <small style="display:inline;margin-left:8px">214 matchs ensemble · tous modes</small>',
+    cells: [['Buts / match','2,3'],['Passes / match','1,3'],['Tirs / match','6,6'],['Précision','35 %'],['Arrêts / match','2,3'],['Points / match','534']],
+    perso: 'Global perso (tous matchs) — <b>Hennyun</b> 52 % · 1 102 matchs · <b>Salocinski</b> 54 % · 1 248 matchs', glob: 'Global équipe (matchs ensemble)', h3r: 'Équipe enregistrée · joueurs fixes',
+    G: [['Équipe',[214,'58 %','2,3','1,3','2,3','6,6','35 %',534]],['Hennyun',[214,'58 %','1,2','0,7','0,9','3,4','35 %',301]],['Salocinski',[214,'58 %','1,1','0,6','1,4','3,2','34 %',233]]],
+    note: 'Équipe enregistrée : joueurs fixes, non modifiables ; stats globales = matchs joués ensemble sous le nom de l\'équipe. Le MMR reste propre à chaque joueur. Joueurs triés par ordre alphabétique après la ligne Équipe.' }
+};
+var ths = function (c) { return COLS.map(function (x, i) { return '<th' + (i === 0 ? ' class="sep"' : '') + '>' + x + '</th>'; }).join(''); };
+var tds = function (a, strong) { return a.map(function (v, i) { return '<td class="' + (strong ? 'lv ' : '') + (i === 0 ? 'sep' : '') + '">' + (typeof v === 'number' ? String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : v) + '</td>'; }).join(''); };
+function render(k) {
+  var m = M[k];
+  document.getElementById('ttl').textContent = m.ttl;
+  document.getElementById('badge').style.display = m.badge ? '' : 'none';
+  document.getElementById('gh').textContent = m.gh;
+  document.getElementById('gbig').innerHTML = m.gbig;
+  document.getElementById('gcells').innerHTML = m.cells.map(function (x) { return '<div class="cell"><b>' + x[1] + '</b><small>' + x[0] + '</small></div>'; }).join('');
+  document.getElementById('perso').innerHTML = m.perso; document.getElementById('perso').style.display = m.perso ? '' : 'none';
+  document.getElementById('h3r').textContent = m.h3r;
+  document.getElementById('t').innerHTML =
+    '<thead><tr class="grp"><th></th><th colspan="8" class="sep">Session en cours (par match)</th><th colspan="8" class="sep">' + m.glob + ' (par match)</th></tr><tr><th>Joueur</th>' + ths() + ths() + '</tr></thead><tbody>' +
+    SESSION.map(function (r, i) { return '<tr' + (i === 0 ? ' class="team"' : '') + '><th>' + r[0] + '</th>' + tds(r[1], true) + tds(m.G[i][1]) + '</tr>'; }).join('') + '</tbody>';
+  document.getElementById('note').textContent = m.note;
+  document.querySelectorAll('.mq .pill').forEach(function (x) { x.classList.toggle('on', x.dataset.m === k); });
+}
+var last = '<small>Derniers matchs de la session</small>' + [['V','2 – 1','19 h 58','+11'],['D','1 – 3','19 h 51','-10'],['V','4 – 2','19 h 44','+12'],['V','3 – 0','19 h 38','+9']].map(function (m) { return '<div class="line"><b class="' + (m[0] === 'V' ? 'w' : 'x') + '">' + m[0] + '</b><span>Doubles classé</span><span class="score">' + m[1] + '</span><span style="color:' + (m[3][0] === '-' ? '#f87171' : '#4ade80') + '">' + m[3] + '</span><span class="muted">' + m[2] + '</span></div>'; }).join('');
+document.getElementById('last').innerHTML = last;
+document.getElementById('bilan').innerHTML = '<small>Bilan du dernier match</small><div class="line"><span>Résultat</span><b class="w">Victoire 2 – 1</b></div><div class="line"><span>Variation MMR (lecture auto)</span><b>Salocinski +11 · Hennyun +14</b></div><div class="line"><span>Meilleur joueur</span><b>Hennyun · 393 pts</b></div>';
+document.querySelectorAll('.mq .pill').forEach(function (b) { b.addEventListener('click', function () { render(b.dataset.m); }); });
+render(location.hash === '#team' ? 'team' : 'group');
+</script></body></html>
