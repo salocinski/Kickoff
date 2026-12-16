@@ -36,16 +36,15 @@ export function rowOf(r: Roster, name: string, size: number): number | null {
 export interface Tracked { name: string; key: string; base?: number } // key : '' = profil suivi, sinon pseudo du coéquipier
 export interface MmrUpdate { key: string; mmr: number }
 
-/** Nouveau MMR de chaque joueur suivi lisible : variation lue + dernier MMR connu, contrôlé par le total lu s'il l'est.
- *  Rien n'est proposé si le signe contredit le résultat, si le total lu contredit le calcul, ou sans aucune base. */
+/** Nouveau MMR de chaque joueur suivi lisible : le total lu à l'écran s'il l'est (la base saisie peut être périmée), sinon dernier MMR connu + variation lue.
+ *  Rien n'est proposé si le signe contredit le résultat, ou sans total lu ni base. */
 export function planMmr(r: Roster, rows: RowRead[], tracked: Tracked[], size: number): MmrUpdate[] {
   return tracked.flatMap((t) => {
     const i = rowOf(r, t.name, size)
     const row = i === null ? undefined : rows[i]
     if (!row || row.delta === null || row.delta === 0 || (row.delta > 0) !== r.won) return []
-    const calc = t.base === undefined ? undefined : t.base + row.delta
-    const mmr = calc ?? row.mmr
-    if (mmr === null || mmr === undefined || (calc !== undefined && row.mmr !== null && row.mmr !== calc) || mmr < 0 || mmr > 3000) return []
+    const mmr = row.mmr ?? (t.base === undefined ? undefined : t.base + row.delta)
+    if (mmr === undefined || mmr < 0 || mmr > 3000) return []
     return [{ key: t.key, mmr }]
   })
 }

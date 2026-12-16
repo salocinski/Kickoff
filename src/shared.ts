@@ -35,6 +35,7 @@ export interface AppState {
   settings: { autoHud: boolean; openAtLogin: boolean } // mini-HUD automatique ; démarrage avec Windows (état du système)
   playerName: string // pseudo du profil actif
   connected: boolean // WebSocket du jeu connecté
+  autoMmr: string // dernier état de la lecture automatique du MMR ('' = aucun)
   game: GameStatus // config de l'API Stats du jeu (PacketSendRate)
   seasons: Season[] // saisons définies par l'utilisateur, triées par début
   teams: TeamInfo[] // équipes enregistrées
