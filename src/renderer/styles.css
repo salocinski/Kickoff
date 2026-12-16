@@ -162,3 +162,14 @@ body.is-hud { min-height: 0; height: 100vh; overflow: hidden; background: #0a103
 .board { width: 100%; border-collapse: collapse; font-size: 13px; } .board th, .board td { padding: 8px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid #ffffff1a; }
 .board th:first-child { text-align: left; } .board thead th { font-size: 11px; font-weight: 600; color: var(--muted); } .board tr.team th, .board tr.team td { font-weight: 800; background: #ffffff14; } .board tbody tr:last-child > * { border-bottom: 0; } .board small { color: var(--muted); }
 .glass:has(> .board) { overflow-x: auto; margin-bottom: var(--gutter); }
+/* Session en cours (KIC-63) : cartouche de stats globales, carte de session avec un rang par joueur, tableau par joueur */
+.hud.g { grid-template-columns: 1.5fr 1fr; }
+.cartouche.g .rf { top: 12px; bottom: auto; right: 12px; width: 30px; height: 30px; font-size: 16px; }
+.cartouche.g h4, .card h4 { margin: 0 0 4px; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #9cc0ff; }
+.bigline { font-size: 24px; font-weight: 900; } .bigline i { font-style: normal; font-size: 13px; font-weight: 800; color: #4ade80; margin-left: 8px; } .bigline small { display: inline; margin-left: 8px; }
+.cartouche.g .cells { grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 12px; } .cartouche.g .cell { padding: 10px 4px; } .cartouche.g .cell b { font-size: 20px; } .cartouche.g .cell small { font-size: 9px; letter-spacing: 0; }
+.perso { margin-top: 10px; font-size: 11px; color: var(--muted); } .perso b { color: #fff; }
+.rk2 { display: grid; gap: 8px; margin-top: 12px; } .rk2 .r { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; background: #0006; border-radius: 10px; font-size: 12px; color: var(--muted); } .rk2 .r b { color: #fff; } .rk2 .who { color: #fff; font-weight: 700; min-width: 86px; } .rk2 .up { color: #4ade80; } .rk2 .down { color: #f87171; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: var(--gutter) 0; align-items: start; }
+.board.wide { font-size: 12.5px; } .board.wide th, .board.wide td { padding: 8px 7px; }
+.board th.sep, .board td.sep { border-left: 1px solid #ffffff26; } .board thead tr.grp th { text-align: center; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #9cc0ff; border-bottom: 0; padding-bottom: 0; }
