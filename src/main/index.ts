@@ -5,7 +5,7 @@ import { computeStats, computeStatsByMode, periodStart } from '../core/stats'
 import { MatchTracker } from '../core/tracker'
 import { addSeason, closeSeason, parseDay, removeSeason, reopenSeason } from '../core/seasons'
 import { createTeam, deleteTeam, teamAvailable, teamGroup } from '../core/teams'
-import { addProfile, clearAll, clearHistory, compactSeason, dataSummary, ensureMain, removeProfile, renameProfile, selectProfile, setMainProfile, setProfileHidden, startOnMain, withSession } from '../core/profiles'
+import { addProfile, clearAll, clearHistory, compactSeason, dataSummary, ensureMain, removeProfile, renameProfile, selectProfile, setMainProfile, setProfileHidden, setProfileMmr, startOnMain, withSession } from '../core/profiles'
 import type { Session } from '../core/types'
 import type { AppState } from '../shared'
 import { backup, eraseBackups, exportTo, load, readBackup, save, type Data } from './store'
@@ -50,7 +50,7 @@ function state(): AppState {
   const past = active()?.sessions ?? []
   const all = [...past, ...(current ? [current] : [])]
   return {
-    profiles: data.profiles.map(({ id, name, hidden }) => ({ id, name, ...(hidden ? { hidden: true } : {}) })),
+    profiles: data.profiles.map(({ id, name, hidden, mmr }) => ({ id, name, ...(hidden ? { hidden: true } : {}), ...(mmr ? { mmr } : {}) })),
     activeProfileId: data.activeProfileId,
     mainProfileId: data.mainProfileId ?? '',
     settings: { autoHud: data.settings?.autoHud === true, openAtLogin },
@@ -138,7 +138,7 @@ async function autoMmr(r: Roster): Promise<void> {
     if (!rows) continue
     const past = active()?.sessions ?? []
     const tracked = [{ name: active()?.name ?? '', key: '' }, ...(current.group?.mates ?? []).map((n) => ({ name: n, key: n }))]
-    const todo = tracked.filter((t) => !done.has(t.key)).map((t) => ({ ...t, base: lastMmr(current!, past, mode, t.key) }))
+    const todo = tracked.filter((t) => !done.has(t.key)).map((t) => ({ ...t, base: lastMmr(current!, past, mode, t.key, data.profiles.find((p) => p.name.toLowerCase() === t.name.toLowerCase())?.mmr) }))
     for (const u of planMmr(r, rows.map(parseRow), todo, size)) {
       const next = addMmrPoint(current, mode, u.mmr, Date.now(), u.key || undefined)
       if (next) { current = next; done.add(u.key) }
@@ -202,6 +202,7 @@ app.whenReady().then(() => {
   // Profil principal, profils masqués et réglages : modifiables à tout moment (ne changent pas le profil suivi)
   ipcMain.handle('profile:main', (_e, id: unknown) => applyData(setMainProfile(data, String(id))))
   ipcMain.handle('profile:hidden', (_e, id: unknown, hidden: unknown) => applyData(setProfileHidden(data, String(id), hidden === true)))
+  ipcMain.handle('profile:mmr', (_e, id: unknown, mode: unknown, mmr: unknown) => applyData(setProfileMmr(data, String(id), mode, mmr, Date.now())))
   ipcMain.handle('setting:set', (_e, key: unknown, value: unknown) => {
     const v = value === true
     if (key === 'autoHud') return applyData({ ...data, settings: { ...data.settings, autoHud: v } })

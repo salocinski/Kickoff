@@ -173,3 +173,4 @@ body.is-hud { min-height: 0; height: 100vh; overflow: hidden; background: #0a103
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: var(--gutter) 0; align-items: start; }
 .board.wide { font-size: 12.5px; } .board.wide th, .board.wide td { padding: 8px 7px; }
 .board th.sep, .board td.sep { border-left: 1px solid #ffffff26; } .board thead tr.grp th { text-align: center; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #9cc0ff; border-bottom: 0; padding-bottom: 0; }
+.mmrfield { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); } .mmrfield input { width: 84px; }

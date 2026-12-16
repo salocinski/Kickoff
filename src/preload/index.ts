@@ -9,6 +9,7 @@ const api: KickoffApi = {
   removeProfile: (id) => ipcRenderer.invoke('profile:remove', id),
   setMainProfile: (id) => ipcRenderer.invoke('profile:main', id),
   setProfileHidden: (id, hidden) => ipcRenderer.invoke('profile:hidden', id, hidden),
+  setProfileMmr: (id, mode, mmr) => ipcRenderer.invoke('profile:mmr', id, mode, mmr),
   setSetting: (key, value) => ipcRenderer.invoke('setting:set', key, value),
   exportData: () => ipcRenderer.invoke('data:export'),
   restoreData: () => ipcRenderer.invoke('data:restore'),

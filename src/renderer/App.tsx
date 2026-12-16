@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import logoUrl from './assets/logo.svg'
-import type { AppState, TeamInfo } from '../shared'
+import type { AppState, ProfileInfo, TeamInfo } from '../shared'
 import type { MatchRecord, Session, Stats } from '../core/types'
 import { playlistName } from '../core/playlists'
+import type { MmrPoint } from '../core/types'
 import { mmrDeltas, mmrOf, mmrSuggestions, mmrSummary, rankBands, rankDivisions, rankScale, rankInfo, RANK_MODES, sessionRankModes, TEAM_SIZE, type RankMode } from '../core/ranks'
 import { dayAxis } from '../core/curveAxis'
 import { mateMatches, memberArchive, recentTeams, teamArchiveOf, teamMatches } from '../core/group'
@@ -170,12 +171,15 @@ function Explorer({ session, past, seasons, archive, side, withAll, defaultPerio
 const RANK_ICONS = import.meta.glob('./assets/ranks/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 export const rankIcon = (key: string) => RANK_ICONS[`./assets/ranks/${key}.png`]
 
+/** MMR de départ du profil portant ce pseudo ('' = profil suivi), saisi dans les Paramètres. */
+const baseOf = (st: AppState, who: string): MmrPoint[] => st.profiles.find((p) => p.name.toLowerCase() === (who || st.playerName).toLowerCase())?.mmr ?? []
+
 /** MMR saisi à la main (l'API Stats n'en envoie pas) : un bloc par mode, rang, division et points jusqu'aux prochains paliers. */
 /** Reprise du dernier MMR connu par mode : une proposition, un clic pour la confirmer (devient une vraie saisie).
  *  shortcut: « Ignorer » n'est pas mémorisé (la proposition revient au prochain affichage de la page). */
-function MmrResume({ history, s, who = '', mode }: { history: Session[]; s: Session; who?: string; mode?: RankMode }) {
+function MmrResume({ history, s, who = '', mode, base }: { history: Session[]; s: Session; who?: string; mode?: RankMode; base: MmrPoint[] }) {
   const [skip, setSkip] = useState<string[]>([])
-  const list = mmrSuggestions(s, history, who).filter((x) => !skip.includes(x.mode) && (!mode || x.mode === mode))
+  const list = mmrSuggestions(s, history, who, base).filter((x) => !skip.includes(x.mode) && (!mode || x.mode === mode))
   if (list.length === 0) return null
   return (
     <section className="card resume">
@@ -191,7 +195,7 @@ function MmrResume({ history, s, who = '', mode }: { history: Session[]; s: Sess
 }
 
 /** Un espace par joueur : rang, MMR, variation, palier suivant, saisie et (groupe) bannière de reprise, sans clic préalable. */
-function PlayerSlot({ s, mode, id, label, history }: { s: Session; mode: RankMode; id: string; label: string; history: Session[] }) {
+function PlayerSlot({ s, mode, id, label, history, base }: { s: Session; mode: RankMode; id: string; label: string; history: Session[]; base: MmrPoint[] }) {
   const [val, setVal] = useState('')
   const [bad, setBad] = useState(false)
   const x = mmrSummary(s.mmr, id).find((m) => m.mode === mode)
@@ -217,7 +221,7 @@ function PlayerSlot({ s, mode, id, label, history }: { s: Session; mode: RankMod
           ) : <small>Saisissez le MMR affiché dans le jeu</small>}
         </div>
       </div>
-      {s.group && <MmrResume history={history} s={s} who={id} mode={mode} />}
+      {s.group && <MmrResume history={history} s={s} who={id} mode={mode} base={base} />}
       <form className="psentry" onSubmit={(e) => { e.preventDefault(); void send() }}>
         <input type="number" min={0} max={3000} value={val} onChange={(e) => setVal(e.target.value)} placeholder={String(x?.last ?? 'MMR')} aria-label={'MMR de ' + label} />
         <button className="btn small" type="submit" disabled={val.trim() === ''}>↻ Mettre à jour</button>
@@ -228,7 +232,7 @@ function PlayerSlot({ s, mode, id, label, history }: { s: Session; mode: RankMod
 }
 
 /** Rang et MMR : un espace par joueur de l'équipe, selon le mode de la session (1v1 → 1, 2v2 → 2, 3v3 → 3). */
-function RankPanel({ s, me, history }: { s: Session; me: string; history: Session[] }) {
+function RankPanel({ s, me, history, baseOf }: { s: Session; me: string; history: Session[]; baseOf: (who: string) => MmrPoint[] }) {
   const [pick, setPick] = useState<RankMode>('2v2')
   const found = sessionRankModes(s)
   const modes = found.length ? found : [pick]
@@ -245,7 +249,7 @@ function RankPanel({ s, me, history }: { s: Session; me: string; history: Sessio
         <div key={mode}>
           {modes.length > 1 && <h4 className="psmode">{mode}</h4>}
           <div className="pslots">
-            {players.slice(0, TEAM_SIZE[mode]).map(([id, label]) => <PlayerSlot key={id + mode} s={s} mode={mode} id={id} label={label} history={history} />)}
+            {players.slice(0, TEAM_SIZE[mode]).map(([id, label]) => <PlayerSlot key={id + mode} s={s} mode={mode} id={id} label={label} history={history} base={baseOf(id)} />)}
           </div>
         </div>
       ))}
@@ -448,8 +452,8 @@ function GroupSession({ st }: { st: AppState }) {
           perso={team ? <>Global perso (tous matchs) — <b>{st.playerName}</b> {pct(mine.winRate)} · {mine.matches} matchs</> : undefined} />
         <SessionCard s={s} me={st.playerName} />
       </div>
-      {['', ...g.mates].map((id) => <MmrResume key={id} history={st.history} s={s} who={id} />)}
-      {mmrOpen && <RankPanel s={s} me={st.playerName} history={st.history} />}
+      {['', ...g.mates].map((id) => <MmrResume key={id} history={st.history} s={s} who={id} base={baseOf(st, id)} />)}
+      {mmrOpen && <RankPanel s={s} me={st.playerName} history={st.history} baseOf={(w) => baseOf(st, w)} />}
       <section className="glass">
         <h3>Statistiques par joueur<span>{team ? 'Équipe enregistrée · joueurs fixes' : 'Équipe = matchs joués ensemble'}</span></h3>
         <PlayersTable rows={rows} globalLabel={'Global ' + (team ? 'équipe' : 'ensemble') + ' (matchs joués ensemble)'} />
@@ -491,8 +495,8 @@ function SoloSession({ st, s }: { st: AppState; s: Session }) {
         <GlobalCartouche title={'Stats globales · ' + st.playerName} stats={mine} matches={s.matches} onRefresh={() => setMmrOpen(!mmrOpen)} />
         <SessionCard s={s} me={st.playerName} />
       </div>
-      <MmrResume history={st.history} s={s} />
-      {mmrOpen && <RankPanel s={s} me={st.playerName} history={st.history} />}
+      <MmrResume history={st.history} s={s} base={baseOf(st, '')} />
+      {mmrOpen && <RankPanel s={s} me={st.playerName} history={st.history} baseOf={(w) => baseOf(st, w)} />}
       <div className="cards">
         <Bilan matches={s.matches} />
         <section className="card">
@@ -744,6 +748,31 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 }
 
 /** Paramètres : profil principal et profils masqués de la barre latérale, réglages de l'application, sauvegarde des données. */
+/** Saisie du MMR de départ d'un profil, un champ par mode ; la valeur est enregistrée à la validation du champ (Entrée ou sortie du champ). */
+function ProfileMmr({ p }: { p: ProfileInfo }) {
+  const [bad, setBad] = useState('')
+  const save = async (mode: RankMode, raw: string) => {
+    const known = p.mmr?.find((x) => x.mode === mode)?.mmr
+    if (raw.trim() === '' || Number(raw) === known) return setBad('')
+    setBad((await window.kickoff.setProfileMmr(p.id, mode, Number(raw))) ? '' : mode)
+  }
+  return (
+    <div className="strow">
+      <div className="stgrow"><b>{p.name}</b>{bad && <small className="err">Valeur invalide ({bad}) : entier entre 0 et 3000.</small>}</div>
+      {RANK_MODES.map((mode) => {
+        const pt = p.mmr?.find((x) => x.mode === mode)
+        return (
+          <label className="mmrfield" key={mode + (pt?.mmr ?? '')} title={pt ? 'Saisi le ' + new Date(pt.at).toLocaleDateString('fr-FR') : 'Pas encore saisi'}>
+            {mode}
+            <input type="number" min={0} max={3000} defaultValue={pt?.mmr} placeholder="MMR" aria-label={'MMR ' + mode + ' de ' + p.name}
+              onBlur={(e) => void save(mode, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+          </label>
+        )
+      })}
+    </div>
+  )
+}
+
 function SettingsView({ st }: { st: AppState }) {
   const k = window.kickoff
   const locked = !!st.current
@@ -773,6 +802,13 @@ function SettingsView({ st }: { st: AppState }) {
         })}
         {locked && <p className="muted">Pendant une session, le changement de profil est bloqué.</p>}
       </section>
+      {st.profiles.length > 0 && (
+        <section className="glass">
+          <h3>MMR de départ</h3>
+          <p className="muted">À renseigner pour un joueur déjà enregistré : la valeur sert de base à la lecture automatique et à la reprise du MMR au début d'une session. Une valeur plus récente (session, lecture automatique) la remplace.</p>
+          {st.profiles.map((p) => <ProfileMmr key={p.id} p={p} />)}
+        </section>
+      )}
       <section className="glass">
         <h3>Application</h3>
         <div className="strow">
