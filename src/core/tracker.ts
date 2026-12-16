@@ -1,4 +1,5 @@
 import type { MatchRecord, PlayerLine } from './types'
+import type { Roster, RosterPlayer } from './scoreboard'
 
 interface PlayerState {
   Name?: string
@@ -19,8 +20,12 @@ export class MatchTracker {
   private playlists = new Map<string, number>() // MatchGuid -> PlaylistId
   private lastMates = new Map<string, PlayerState[]>() // MatchGuid -> dernières lignes des coéquipiers suivis
   private scores = new Map<string, { f: number; a: number }>() // MatchGuid -> buts pour / contre de l'équipe du joueur
+  private rosters = new Map<string, RosterPlayer[]>() // MatchGuid -> tous les joueurs (équipe, score) : lecture du tableau des scores
   private mates = new Set<string>() // pseudos suivis (minuscules)
   private onlyPlaylist = 0 // 0 = tous les modes
+
+  /** Appelé à la fin d'un match suivi, avec les équipes et scores : sert à retrouver les lignes du tableau des scores. */
+  onRoster?: (r: Roster) => void
 
   constructor(
     private playerName: string,
@@ -60,6 +65,7 @@ export class MatchTracker {
       )
       if (me) {
         this.lastPlayer.set(guid, me)
+        this.rosters.set(guid, (data.Players as PlayerState[]).flatMap((p) => (p.Name && typeof p.TeamNum === 'number' ? [{ name: p.Name, team: p.TeamNum, score: p.Score ?? 0 }] : [])))
         const mates = (data.Players as PlayerState[]).filter((p) => p !== me && p.TeamNum === me.TeamNum && this.mates.has(p.Name?.toLowerCase() ?? ''))
         this.lastMates.set(guid, mates)
         const teams = (data.Game as { Teams?: { TeamNum?: number; Score?: number }[] } | undefined)?.Teams
@@ -89,16 +95,19 @@ export class MatchTracker {
           ...(sc ? { goalsFor: sc.f, goalsAgainst: sc.a } : {}),
           ...(mates.length ? { mates } : {})
         })
+        this.onRoster?.({ id: guid, won: me.TeamNum === winner, playlist, team: me.TeamNum, players: this.rosters.get(guid) ?? [] })
       }
       this.lastPlayer.delete(guid)
       this.lastMates.delete(guid)
       this.playlists.delete(guid)
       this.scores.delete(guid)
+      this.rosters.delete(guid)
     } else if (msg.Event === 'MatchDestroyed') {
       this.lastPlayer.delete(guid)
       this.lastMates.delete(guid)
       this.playlists.delete(guid)
       this.scores.delete(guid)
+      this.rosters.delete(guid)
     }
   }
 }

@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest'
+import { lastMmr, parseRow, planMmr, rowOf, type Roster } from './scoreboard'
+import type { Session } from './types'
+
+// Textes d'OCR réels relevés sur des captures de fin de match (écran 1920x1080)
+describe('parseRow', () => {
+  it('lit variation et total', () => {
+    expect(parseRow('+15 921.i.')).toEqual({ delta: 15, mmr: 921 })
+    expect(parseRow('+10 910 .W')).toEqual({ delta: 10, mmr: 910 })
+    expect(parseRow('878 .i.\r\n-12')).toEqual({ delta: -12, mmr: 878 })
+  })
+  it('variation seule, ou bruit avant elle', () => {
+    expect(parseRow('9��.i-\r\n-10')).toEqual({ delta: -10, mmr: null })
+    expect(parseRow('-10')).toEqual({ delta: -10, mmr: null })
+  })
+  it('illisible ou aberrant : null', () => {
+    expect(parseRow('-S 906 Bi-')).toEqual({ delta: null, mmr: 906 })
+    expect(parseRow('--49 912.i.')).toEqual({ delta: null, mmr: 912 })
+    expect(parseRow('')).toEqual({ delta: null, mmr: null })
+  })
+})
+
+const P = (name: string, team: number, score: number) => ({ name, team, score })
+const win: Roster = { id: 'a', won: true, playlist: 11, team: 0, players: [P('Salocinski', 0, 158), P('Mate', 0, 393), P('A', 1, 137), P('B', 1, 42)] }
+const loss: Roster = { id: 'b', won: false, playlist: 11, team: 1, players: [P('Hennyun', 0, 322), P('Speed', 0, 196), P('Mex', 1, 310), P('Salocinski', 1, 86)] }
+
+describe('rowOf', () => {
+  it('classe par score décroissant dans son équipe', () => {
+    expect(rowOf(win, 'Mate', 2)).toBe(0)
+    expect(rowOf(win, 'salocinski', 2)).toBe(1)
+    expect(rowOf(loss, 'Salocinski', 2)).toBe(1)
+  })
+  it('ambigu : égalité de score, joueur parti ou inconnu', () => {
+    expect(rowOf({ ...win, players: [P('Salocinski', 0, 100), P('Mate', 0, 100), P('A', 1, 1), P('B', 1, 2)] }, 'Mate', 2)).toBeNull()
+    expect(rowOf({ ...win, players: win.players.slice(1) }, 'Mate', 2)).toBeNull()
+    expect(rowOf(win, 'Inconnu', 2)).toBeNull()
+  })
+})
+
+describe('planMmr', () => {
+  const rowsWin = [parseRow('+15 921.i.'), parseRow('+10 910 .W')]
+  it('victoire : tous les joueurs suivis, total lu = base + variation', () => {
+    const t = [{ name: 'Salocinski', key: '', base: 900 }, { name: 'Mate', key: 'Mate', base: 906 }]
+    expect(planMmr(win, rowsWin, t, 2)).toEqual([{ key: '', mmr: 910 }, { key: 'Mate', mmr: 921 }])
+  })
+  it('défaite : variation seule + dernier MMR connu', () => {
+    const rows = [parseRow('-11'), parseRow('9��.i-\r\n-10')]
+    expect(planMmr(loss, rows, [{ name: 'Salocinski', key: '', base: 910 }], 2)).toEqual([{ key: '', mmr: 900 }])
+  })
+  it('sans base : utilise le total lu ; sans base ni total : rien', () => {
+    expect(planMmr(win, rowsWin, [{ name: 'Salocinski', key: '' }], 2)).toEqual([{ key: '', mmr: 910 }])
+    expect(planMmr(loss, [parseRow('-11'), parseRow('-10')], [{ name: 'Salocinski', key: '' }], 2)).toEqual([])
+  })
+  it('contrôles : signe contraire au résultat, total incohérent, ligne ambiguë', () => {
+    expect(planMmr(loss, rowsWin, [{ name: 'Salocinski', key: '', base: 910 }], 2)).toEqual([])
+    expect(planMmr(win, rowsWin, [{ name: 'Salocinski', key: '', base: 850 }], 2)).toEqual([])
+    expect(planMmr({ ...win, players: win.players.slice(1) }, rowsWin, [{ name: 'Mate', key: 'Mate', base: 906 }], 2)).toEqual([])
+  })
+})
+
+describe('lastMmr', () => {
+  const S = (at: number, mmr: number, player?: string): Session => ({ id: 's', startedAt: 0, matches: [], mmr: [{ at, mode: '2v2', mmr, ...(player ? { player } : {}) }] })
+  it('le plus récent, session en cours comprise, par joueur et par mode', () => {
+    expect(lastMmr(S(5, 900), [S(1, 800), S(3, 850)], '2v2')).toBe(900)
+    expect(lastMmr({ ...S(5, 900), mmr: [] }, [S(1, 800), S(3, 850)], '2v2')).toBe(850)
+    expect(lastMmr(S(5, 900), [], '2v2', 'Mate')).toBeUndefined()
+    expect(lastMmr(S(5, 900), [], '3v3')).toBeUndefined()
+  })
+})

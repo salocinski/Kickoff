@@ -150,7 +150,7 @@ export function mmrSummary(points: MmrPoint[] = [], player = ''): MmrSummary[] {
   })
 }
 // shortcut: PlaylistId classés connus (10 duel, 11 doubles, 12 solo standard, 13 standard) ; les autres modes n'ont pas de variation.
-const PLAYLIST_MODE: Record<number, RankMode> = { 10: '1v1', 11: '2v2', 12: '3v3', 13: '3v3' }
+export const PLAYLIST_MODE: Record<number, RankMode> = { 10: '1v1', 11: '2v2', 12: '3v3', 13: '3v3' }
 
 /** Nombre de joueurs par équipe selon le mode : un espace de rang par joueur. */
 export const TEAM_SIZE: Record<RankMode, number> = { '1v1': 1, '2v2': 2, '3v3': 3 }
