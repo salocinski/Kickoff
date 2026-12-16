@@ -1,5 +1,5 @@
 import { mmrOf, PLAYLIST_MODE, type RankMode } from './ranks'
-import type { Session } from './types'
+import type { MmrPoint, Session } from './types'
 
 /** Joueur d'un match terminé (API Stats) : sert à retrouver sa ligne dans le tableau des scores. */
 export interface RosterPlayer { name: string; team: number; score: number }
@@ -18,9 +18,9 @@ export function parseRow(text: string): RowRead {
   return { delta: delta !== null && Math.abs(delta) <= MAX_DELTA ? delta : null, mmr: m ? Number(m[1]) : null }
 }
 
-/** Dernier MMR connu d'un joueur dans un mode : session en cours d'abord, puis sessions passées. */
-export function lastMmr(cur: Session, past: Session[], mode: RankMode, player = ''): number | undefined {
-  const pts = [...past, cur].flatMap((s) => mmrOf(s.mmr, player)).filter((p) => p.mode === mode).sort((a, b) => b.at - a.at)
+/** Dernier MMR connu d'un joueur dans un mode : le plus récent parmi la session en cours, les sessions passées et le MMR de départ du profil (`base`). */
+export function lastMmr(cur: Session, past: Session[], mode: RankMode, player = '', base: MmrPoint[] = []): number | undefined {
+  const pts = [...[...past, cur].flatMap((s) => mmrOf(s.mmr, player)), ...base].filter((p) => p.mode === mode).sort((a, b) => b.at - a.at)
   return pts[0]?.mmr
 }
 

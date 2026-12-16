@@ -191,11 +191,11 @@ export interface MmrSuggestion { mode: RankMode; mmr: number; at: number }
 /** Reprise du dernier MMR connu : pour chaque mode concerné par la session (mode choisi, sinon modes classés déjà joués)
  *  et sans saisie encore dans cette session, le dernier MMR saisi par ce joueur dans les sessions passées. Rien n'est écrit :
  *  c'est une proposition à confirmer (la valeur peut être périmée si l'on a joué hors Kickoff). */
-export function mmrSuggestions(cur: Session, past: Session[], player = ''): MmrSuggestion[] {
+export function mmrSuggestions(cur: Session, past: Session[], player = '', base: MmrPoint[] = []): MmrSuggestion[] {
   const played = cur.playlist ? [PLAYLIST_MODE[cur.playlist]] : cur.matches.map((m) => PLAYLIST_MODE[m.playlist])
   const have = new Set(mmrOf(cur.mmr, player).map((p) => p.mode))
   return RANK_MODES.filter((mode) => played.includes(mode) && !have.has(mode)).flatMap((mode) => {
-    const last = past.flatMap((s) => mmrOf(s.mmr, player)).filter((p) => p.mode === mode).sort((a, b) => b.at - a.at)[0]
+    const last = [...past.flatMap((s) => mmrOf(s.mmr, player)), ...base].filter((p) => p.mode === mode).sort((a, b) => b.at - a.at)[0]
     return last ? [{ mode, mmr: last.mmr, at: last.at }] : []
   })
 }
