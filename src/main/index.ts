@@ -125,21 +125,21 @@ function stopSession(): void {
 
 // MMR automatique : à la fin d'un match, lit la variation de chaque joueur suivi sur le tableau des scores (capture + OCR).
 // Le tableau apparaît quelques secondes après la fin : plusieurs essais ; une nouvelle fin de match annule la lecture en cours.
-// shortcut: 2v2 seulement (zones calibrées sur ce mode) ; l'écriture est automatique, la correction passe par la saisie manuelle du MMR.
+// shortcut: fenêtre 16:9 seulement (zones calibrées) ; l'écriture est automatique, la correction passe par la saisie manuelle du MMR.
 let autoRun = 0
 let autoMmrStatus = '' // dernier état de la lecture automatique, affiché dans l'interface
 const say = (msg: string): void => { autoMmrStatus = msg; console.log('[MMR auto] ' + msg); push() }
 async function autoMmr(r: Roster): Promise<void> {
   const mode = rankModeOf(r.playlist)
   if (!current) return
-  if (mode !== '2v2') return say('ignoré : playlist ' + r.playlist + ' (seul le 2v2 classé est lu)')
+  if (!mode) return say('ignoré : playlist ' + r.playlist + ' non classée')
   const run = ++autoRun
   const size = TEAM_SIZE[mode]
   const done = new Set<string>()
   for (let i = 0; i < 10 && run === autoRun && current; i++) {
     await new Promise((res) => setTimeout(res, i === 0 ? 4000 : 3000))
     if (run !== autoRun || !current) return
-    const read = await readScoreboard(r.team, size).catch((e) => ({ error: String(e) }))
+    const read = await readScoreboard(r.won, size).catch((e) => ({ error: String(e) }))
     if ('error' in read) { say('essai ' + (i + 1) + '/10 : ' + read.error); continue }
     const rows = read.rows
     const past = active()?.sessions ?? []
