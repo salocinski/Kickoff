@@ -398,7 +398,7 @@ function PlayersTable({ rows, globalLabel }: { rows: { label: string; session: S
         <tr className="grp"><th /><th colSpan={8} className="sep">Session en cours (par match)</th><th colSpan={8} className="sep">{globalLabel} (par match)</th></tr>
         <tr><th>Joueur</th>{ths}{ths}</tr>
       </thead>
-      <tbody>{rows.map((r, i) => <tr key={r.label} className={i === 0 ? 'team' : undefined}><th>{r.label}</th>{tds(r.session)}{tds(r.global)}</tr>)}</tbody>
+      <tbody>{rows.map((r, i) => <tr key={r.label} className={r.label === 'Équipe' ? 'team' : undefined}><th>{r.label}</th>{tds(r.session)}{tds(r.global)}</tr>)}</tbody>
     </table>
   )
 }
@@ -425,41 +425,43 @@ function LastMatches({ s }: { s: Session }) {
   )
 }
 
-/** Session de groupe ou d'équipe : cartouches (stats globales, session et rangs), tableau Équipe + joueurs (ordre alphabétique),
- *  derniers matchs, bilan, puis l'explorateur de l'équipe. Le global du tableau = matchs joués ensemble (le jeu ne donne pas l'historique perso d'un coéquipier). */
-function GroupSession({ st }: { st: AppState }) {
+/** Session en cours, même format pour toutes les sessions (solo, groupe, équipe) et tous les modes : cartouches (stats globales, session et rangs),
+ *  tableau par joueur, derniers matchs, bilan, puis l'explorateur par mode. Groupe/équipe : joueurs en ordre alphabétique, ligne « Équipe » en tête,
+ *  global = matchs joués ensemble (le jeu ne donne pas l'historique perso d'un coéquipier). Solo : un seul joueur, global = tous ses matchs. */
+function LiveSession({ st }: { st: AppState }) {
   const s = st.current!
-  const g = s.group!
+  const g = s.group
   const [mmrOpen, setMmrOpen] = useState(false)
-  const pastTeam = st.history.filter((x) => x.group?.name === g.name).flatMap((x) => x.matches)
-  const allTeam = [...pastTeam, ...s.matches]
-  const teamArch = teamArchiveOf(st.teamArchive, g.name, st.playerName)
-  const teamStats = computeStats(teamMatches(allTeam), flat(teamArch))
   const mine = computeStats([...pastMatches(st), ...s.matches], flat(st.archive)) // tous les matchs du profil suivi, tous modes
+  const pastTeam = g ? st.history.filter((x) => x.group?.name === g.name).flatMap((x) => x.matches) : pastMatches(st)
+  const allTeam = [...pastTeam, ...s.matches]
+  const teamArch = g ? teamArchiveOf(st.teamArchive, g.name, st.playerName) : st.archive
+  const teamStats = g ? computeStats(teamMatches(allTeam), flat(teamArch)) : mine
+  const memberStats = (who: string, label: string, ms: MatchRecord[]) => ({ label, id: who, session: computeStats(who ? mateMatches(s.matches, who) : s.matches), global: computeStats(g && who ? mateMatches(ms, who) : ms, g ? flat(memberArchive(st.teamArchive, g.name, label)) : flat(st.archive)) })
   const players = [
-    { label: st.playerName, id: '', session: computeStats(s.matches), global: computeStats(allTeam, flat(memberArchive(st.teamArchive, g.name, st.playerName))) },
-    ...g.mates.map((m) => ({ label: m, id: m, session: computeStats(mateMatches(s.matches, m)), global: computeStats(mateMatches(allTeam, m), flat(memberArchive(st.teamArchive, g.name, m))) }))
+    memberStats('', st.playerName, allTeam),
+    ...(g?.mates ?? []).map((m) => memberStats(m, m, allTeam))
   ].sort((x, y) => x.label.localeCompare(y.label, 'fr', { sensitivity: 'base' }))
-  const rows = [{ label: 'Équipe', session: computeStats(teamMatches(s.matches)), global: teamStats }, ...players]
-  const team = g.teamId !== undefined
+  const rows = g ? [{ label: 'Équipe', session: computeStats(teamMatches(s.matches)), global: teamStats }, ...players] : players
+  const team = g?.teamId !== undefined
   return (
     <>
-      <p className="muted">{team ? 'Équipe' : 'Groupe'} <b>{g.name}</b></p>
+      <p className="muted">{g ? (team ? 'Équipe' : 'Groupe') : 'Solo'} <b>{g?.name ?? st.playerName}</b></p>
       <div className="hud g">
         <GlobalCartouche
-          title={team ? 'Stats globales · Équipe « ' + g.name + ' »' : 'Stats globales · ' + st.playerName}
+          title={team ? 'Stats globales · Équipe « ' + g?.name + ' »' : 'Stats globales · ' + st.playerName}
           stats={team ? teamStats : mine} matches={s.matches} onRefresh={() => setMmrOpen(!mmrOpen)}
           perso={team ? <>Global perso (tous matchs) — <b>{st.playerName}</b> {pct(mine.winRate)} · {mine.matches} matchs</> : undefined} />
         <SessionCard s={s} me={st.playerName} />
       </div>
-      {['', ...g.mates].map((id) => <MmrResume key={id} history={st.history} s={s} who={id} base={baseOf(st, id)} />)}
+      {['', ...(g?.mates ?? [])].map((id) => <MmrResume key={id} history={st.history} s={s} who={id} base={baseOf(st, id)} />)}
       {mmrOpen && <RankPanel s={s} me={st.playerName} history={st.history} baseOf={(w) => baseOf(st, w)} />}
       <section className="glass">
-        <h3>Statistiques par joueur<span>{team ? 'Équipe enregistrée · joueurs fixes' : 'Équipe = matchs joués ensemble'}</span></h3>
-        <PlayersTable rows={rows} globalLabel={'Global ' + (team ? 'équipe' : 'ensemble') + ' (matchs joués ensemble)'} />
+        <h3>Statistiques par joueur<span>{g ? (team ? 'Équipe enregistrée · joueurs fixes' : 'Équipe = matchs joués ensemble') : 'Tous vos matchs'}</span></h3>
+        <PlayersTable rows={rows} globalLabel={g ? 'Global ' + (team ? 'équipe' : 'ensemble') + ' (matchs joués ensemble)' : 'Global (tous modes)'} />
       </section>
       <div className="two"><LastMatches s={s} /><Bilan matches={s.matches} /></div>
-      <Explorer session={teamMatches(s.matches)} past={teamMatches(pastTeam)} seasons={st.seasons} archive={teamArch} />
+      <Explorer session={g ? teamMatches(s.matches) : s.matches} past={g ? teamMatches(pastTeam) : pastTeam} seasons={st.seasons} archive={teamArch} />
     </>
   )
 }
@@ -480,46 +482,6 @@ export function rankOf(s: Session) {
   const last = own[own.length - 1]
   const x = last ? mmrSummary(own).find((m) => m.mode === last.mode) : undefined
   return x ? { x, r: rankInfo(x.mode, x.last) } : null
-}
-
-/** Session solo : cartouche de rang, info session, cartes (dernier match, prochain palier, saison), derniers matchs, puis l'explorateur par mode. */
-function SoloSession({ st, s }: { st: AppState; s: Session }) {
-  const [mmrOpen, setMmrOpen] = useState(false)
-  const mine = computeStats([...pastMatches(st), ...s.matches], flat(st.archive)) // tous les matchs du profil suivi, tous modes
-  const rk = rankOf(s)
-  const season = currentSeason(st.seasons, Date.now())
-  const sm = season ? computeStats(inSeason([...pastMatches(st), ...s.matches], st.seasons, season.id)) : null
-  return (
-    <>
-      <div className="hud g">
-        <GlobalCartouche title={'Stats globales · ' + st.playerName} stats={mine} matches={s.matches} onRefresh={() => setMmrOpen(!mmrOpen)} />
-        <SessionCard s={s} me={st.playerName} />
-      </div>
-      <MmrResume history={st.history} s={s} base={baseOf(st, '')} />
-      {mmrOpen && <RankPanel s={s} me={st.playerName} history={st.history} baseOf={(w) => baseOf(st, w)} />}
-      <div className="cards">
-        <Bilan matches={s.matches} />
-        <section className="card">
-          <small>Prochain palier</small>
-          {rk?.r.nextDivision ? <div className="big">+{rk.r.nextDivision.points} → {rk.r.nextDivision.label}</div> : <div className="big">{rk ? 'Rang maximal atteint' : '—'}</div>}
-          {rk?.r.nextRank && <div className="line"><span>{rk.r.nextRank.label}</span><b>+{rk.r.nextRank.points}</b></div>}
-          {!rk && <small>Saisissez votre MMR avec ↻</small>}
-        </section>
-        <section className="card">
-          <small>{season ? season.name : 'Saison'}</small>
-          {sm ? (
-            <>
-              <div className="big">{sm.matches} matchs · {pct(sm.winRate)}</div>
-              <div className="line"><span>Victoires</span><b>{sm.wins} V / {sm.losses} D</b></div>
-              <div className="line"><span>Précision de tir</span><b>{pct(sm.shotAccuracy)}</b></div>
-            </>
-          ) : <div className="big">Aucune saison</div>}
-        </section>
-      </div>
-      {s.matches.length > 0 && <LastMatches s={s} />}
-      <Explorer session={s.matches} past={pastMatches(st)} seasons={st.seasons} archive={st.archive} />
-    </>
-  )
 }
 
 /** Durée lisible : « 1 h 05 » ou « 42 min ». */
@@ -592,11 +554,7 @@ function SessionView({ st }: { st: AppState }) {
         </div>
       </header>
       {st.autoMmr && <p className="muted">MMR automatique : {st.autoMmr}</p>}
-      {st.current.group ? (
-        <GroupSession st={st} />
-      ) : (
-        <SoloSession st={st} s={st.current} />
-      )}
+      <LiveSession st={st} />
     </>
   )
 }
