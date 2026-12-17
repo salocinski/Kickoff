@@ -17,6 +17,7 @@ describe('parseRow', () => {
     expect(parseRow('-S 906 Bi-')).toEqual({ delta: null, mmr: 906 })
     expect(parseRow('--49 912.i.')).toEqual({ delta: null, mmr: 912 })
     expect(parseRow('')).toEqual({ delta: null, mmr: null })
+    expect(parseRow('+9 908')).toEqual({ delta: 9, mmr: 908 }) // deux zones OCR concaténées (KIC-073)
   })
 })
 
