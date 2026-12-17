@@ -13,6 +13,7 @@ import { configureGame, findGameDir, gameStatus, type GameStatus } from './gameC
 import { addMmrPoint, TEAM_SIZE } from '../core/ranks'
 import { lastMmr, parseRow, planMmr, rankModeOf, rowOf, type Roster } from '../core/scoreboard'
 import { readScoreboard } from './scoreboardOcr'
+import { showToast } from './toast'
 
 const STATS_URL = 'ws://localhost:49124' // API Stats officielle de Rocket League : WebPort (49123 = TCP brut)
 let data: Data
@@ -147,11 +148,16 @@ async function autoMmr(r: Roster): Promise<void> {
     const todo = tracked.filter((t) => !done.has(t.key)).map((t) => ({ ...t, base: lastMmr(current!, past, mode, t.key, data.profiles.find((p) => p.name.toLowerCase() === t.name.toLowerCase())?.mmr) }))
     const plan = planMmr(r, rows.map(parseRow), todo, size)
     if (!plan.length) say('essai ' + (i + 1) + '/10 : rien d’exploitable — lu ' + JSON.stringify(rows) + ' ; ' + (r.won ? 'victoire' : 'défaite') + ' ; lignes ' + todo.map((t) => t.name + '=' + (rowOf(r, t.name, size) ?? 'introuvable')).join(', '))
+    const fresh: string[] = []
     for (const u of plan) {
       const next = addMmrPoint(current, mode, u.mmr, Date.now(), u.key || undefined)
-      if (next) { current = next; done.add(u.key) }
+      if (next) { current = next; done.add(u.key); fresh.push((tracked.find((t) => t.key === u.key)?.name ?? '?') + ' : ' + u.mmr + ' MMR') }
     }
-    if (done.size) { save(withSession(data, data.activeProfileId, current)); say('MMR mis à jour (' + done.size + '/' + tracked.length + ')') }
+    if (fresh.length) {
+      save(withSession(data, data.activeProfileId, current))
+      say('MMR mis à jour (' + done.size + '/' + tracked.length + ')')
+      showToast('MMR mis à jour · ' + mode, fresh)
+    }
     if (done.size === tracked.length) return
   }
 }
