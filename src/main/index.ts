@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu } from 'electron'
 import { join } from 'node:path'
+import { appendFileSync, statSync, truncateSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { computeStats, computeStatsByMode, periodStart } from '../core/stats'
 import { MatchTracker } from '../core/tracker'
@@ -127,9 +128,18 @@ function stopSession(): void {
 // MMR automatique : à la fin d'un match, lit la variation de chaque joueur suivi sur le tableau des scores (capture + OCR).
 // Le tableau apparaît quelques secondes après la fin : plusieurs essais ; une nouvelle fin de match annule la lecture en cours.
 // shortcut: fenêtre 16:9 seulement (zones calibrées) ; l'écriture est automatique, la correction passe par la saisie manuelle du MMR.
+const saveFail = (png: Buffer): void => { try { writeFileSync(join(app.getPath('userData'), 'mmr-dernier-echec.png'), png) } catch { /* diagnostic seulement */ } }
 let autoRun = 0
 let autoMmrStatus = '' // dernier état de la lecture automatique, affiché dans l'interface
-const say = (msg: string): void => { autoMmrStatus = msg; console.log('[MMR auto] ' + msg); push() }
+// Journal de débogage : userData/mmr-auto.log (borné à ~200 Ko) ; dernière capture d'un essai raté : userData/mmr-dernier-echec.png
+const logMmr = (msg: string): void => {
+  try {
+    const f = join(app.getPath('userData'), 'mmr-auto.log')
+    if ((statSync(f, { throwIfNoEntry: false })?.size ?? 0) > 200_000) truncateSync(f, 0) // shortcut: purge totale, pas de rotation ; à faire évoluer si l'historique manque
+    appendFileSync(f, new Date().toISOString() + ' ' + msg + '\n')
+  } catch { /* le journal ne doit jamais bloquer la lecture */ }
+}
+const say = (msg: string): void => { autoMmrStatus = msg; console.log('[MMR auto] ' + msg); logMmr(msg); push() }
 async function autoMmr(r: Roster): Promise<void> {
   const mode = rankModeOf(r.playlist)
   if (!current) return
@@ -137,17 +147,22 @@ async function autoMmr(r: Roster): Promise<void> {
   const run = ++autoRun
   const size = TEAM_SIZE[mode]
   const done = new Set<string>()
-  for (let i = 0; i < 10 && run === autoRun && current; i++) {
-    await new Promise((res) => setTimeout(res, i === 0 ? 4000 : 3000))
+  const t0 = Date.now()
+  logMmr('fin de match ' + r.id + ' · ' + mode + ' · ' + (r.won ? 'victoire' : 'défaite') + ' · joueurs ' + JSON.stringify(r.players))
+  // Essais en série (l'attente suit la fin de la lecture précédente : jamais deux OCR en parallèle), 2 s entre chaque, arrêt dès que tout est lu ou après 45 s.
+  for (let i = 0; run === autoRun && current && Date.now() - t0 < 45000; i++) {
+    await new Promise((res) => setTimeout(res, i === 0 ? 4000 : 2000))
     if (run !== autoRun || !current) return
-    const read = await readScoreboard(r.won, size).catch((e) => ({ error: String(e) }))
-    if ('error' in read) { say('essai ' + (i + 1) + '/10 : ' + read.error); continue }
+    const read = await readScoreboard(r.won, size).catch((e): { error: string; png?: Buffer } => ({ error: String(e) }))
+    if ('error' in read) { say('essai ' + (i + 1) + ' : ' + read.error); if (read.png) saveFail(read.png); continue }
     const rows = read.rows
     const past = active()?.sessions ?? []
     const tracked = [{ name: active()?.name ?? '', key: '' }, ...(current.group?.mates ?? []).map((n) => ({ name: n, key: n }))]
     const todo = tracked.filter((t) => !done.has(t.key)).map((t) => ({ ...t, base: lastMmr(current!, past, mode, t.key, data.profiles.find((p) => p.name.toLowerCase() === t.name.toLowerCase())?.mmr) }))
     const plan = planMmr(r, rows.map(parseRow), todo, size)
-    if (!plan.length) say('essai ' + (i + 1) + '/10 : rien d’exploitable — lu ' + JSON.stringify(rows) + ' ; ' + (r.won ? 'victoire' : 'défaite') + ' ; lignes ' + todo.map((t) => t.name + '=' + (rowOf(r, t.name, size) ?? 'introuvable')).join(', '))
+    logMmr('essai ' + (i + 1) + ' : lu ' + JSON.stringify(rows) + ' → plan ' + JSON.stringify(plan))
+    if (!plan.length && read.png) saveFail(read.png)
+    if (!plan.length) say('essai ' + (i + 1) + ' : rien d’exploitable — lu ' + JSON.stringify(rows) + ' ; ' + (r.won ? 'victoire' : 'défaite') + ' ; lignes ' + todo.map((t) => t.name + '=' + (rowOf(r, t.name, size) ?? 'introuvable')).join(', '))
     const fresh: string[] = []
     for (const u of plan) {
       const next = addMmrPoint(current, mode, u.mmr, Date.now(), u.key || undefined)
