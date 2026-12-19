@@ -26,6 +26,7 @@ export class MatchTracker {
 
   /** Appelé à la fin d'un match suivi, avec les équipes et scores : sert à retrouver les lignes du tableau des scores. */
   onRoster?: (r: Roster) => void
+  onPlaylist?: (playlist: number) => void // le mode du match est connu (1re mise à jour du match), avant sa fin
 
   constructor(
     private playerName: string,
@@ -74,7 +75,7 @@ export class MatchTracker {
         if (typeof mine?.Score === 'number' && typeof opp?.Score === 'number') this.scores.set(guid, { f: mine.Score, a: opp.Score })
       }
       const pid = (data.Game as { PlaylistId?: unknown } | undefined)?.PlaylistId
-      if (typeof pid === 'number') this.playlists.set(guid, pid)
+      if (typeof pid === 'number') { if (!this.playlists.has(guid)) this.onPlaylist?.(pid); this.playlists.set(guid, pid) }
     } else if (msg.Event === 'MatchEnded') {
       const me = this.lastPlayer.get(guid)
       const winner = data.WinnerTeamNum

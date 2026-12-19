@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lastMmr, parseRow, planMmr, rowOf, type Roster } from './scoreboard'
+import { lastMmr, parseRow, planMmr, rowOf, seedMmr, type Roster } from './scoreboard'
 import type { Session } from './types'
 
 // Textes d'OCR réels relevés sur des captures de fin de match (écran 1920x1080)
@@ -76,5 +76,21 @@ describe('lastMmr', () => {
     const base = [{ at: 9, mode: '2v2' as const, mmr: 1000 }]
     expect(lastMmr({ ...S(5, 900), mmr: [] }, [S(1, 800)], '2v2', '', base)).toBe(1000)
     expect(lastMmr(S(20, 900), [], '2v2', '', base)).toBe(900)
+  })
+})
+
+describe('seedMmr', () => {
+  const S = (at: number, mmr: number, player?: string): Session => ({ id: 's', startedAt: 0, matches: [], mmr: [{ at, mode: '2v2', mmr, ...(player ? { player } : {}) }] })
+  const cur: Session = { id: 'c', startedAt: 9, matches: [] }
+  it('reprend le dernier MMR de chaque joueur dans le mode', () => {
+    expect(seedMmr(cur, [S(1, 800), S(3, 850), S(2, 700, 'Mate')], '2v2', [{ key: '' }, { key: 'Mate' }])).toEqual([{ key: '', mmr: 850 }, { key: 'Mate', mmr: 700 }])
+  })
+  it('rien si déjà saisi dans la session, si inconnu, ou si autre mode', () => {
+    expect(seedMmr(S(9, 900), [S(1, 800)], '2v2', [{ key: '' }])).toEqual([])
+    expect(seedMmr(cur, [S(1, 800)], '2v2', [{ key: 'Autre' }])).toEqual([])
+    expect(seedMmr(cur, [S(1, 800)], '3v3', [{ key: '' }])).toEqual([])
+  })
+  it('le MMR de départ du profil sert s’il est le plus récent', () => {
+    expect(seedMmr(cur, [S(1, 800)], '2v2', [{ key: '', base: [{ at: 5, mode: '2v2', mmr: 1000 }] }])).toEqual([{ key: '', mmr: 1000 }])
   })
 })

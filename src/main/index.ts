@@ -11,8 +11,8 @@ import type { Session } from '../core/types'
 import type { AppState } from '../shared'
 import { backup, eraseBackups, exportTo, load, readBackup, save, type Data } from './store'
 import { configureGame, findGameDir, gameStatus, type GameStatus } from './gameConfig'
-import { addMmrPoint, TEAM_SIZE } from '../core/ranks'
-import { lastMmr, parseRow, planMmr, rankModeOf, rowOf, type Roster } from '../core/scoreboard'
+import { addMmrPoint, TEAM_SIZE, type RankMode } from '../core/ranks'
+import { lastMmr, parseRow, planMmr, rankModeOf, rowOf, seedMmr, type Roster } from '../core/scoreboard'
 import { closeOcr, openOcr, readScoreboard } from './scoreboardOcr'
 import { showToast } from './toast'
 
@@ -93,6 +93,21 @@ function connect(): void {
   ws.onerror = () => {} // onclose gère la reconnexion
 }
 
+// Reprise d'office du dernier MMR connu dès que le mode de la session est connu : choisi au départ, sinon 1re mise à jour du match en cours (avant son résultat).
+// shortcut: la valeur reprise peut être périmée si l'on a joué hors Kickoff ; la saisie manuelle ou la lecture automatique la remplace.
+const seeded = new WeakSet<object>() // points repris d'office : seuls, ils ne justifient pas de conserver la session
+function seedMmrNow(mode: RankMode | undefined): void {
+  if (!current || !mode) return
+  const players = [{ name: active()?.name ?? '', key: '' }, ...(current.group?.mates ?? []).map((n) => ({ name: n, key: n }))]
+  const base = (name: string) => data.profiles.find((p) => p.name.toLowerCase() === name.toLowerCase())?.mmr
+  let s = current
+  for (const u of seedMmr(current, active()?.sessions ?? [], mode, players.map((p) => ({ key: p.key, base: base(p.name) })))) {
+    const next = addMmrPoint(s, mode, u.mmr, Date.now(), u.key || undefined)
+    if (next) { s = next; seeded.add(next.mmr![next.mmr!.length - 1]) }
+  }
+  if (s !== current) { current = s; push() }
+}
+
 function startSession(opts?: unknown): void {
   if (current || !active()) return
   const o = (opts && typeof opts === 'object' ? opts : {}) as { playlist?: unknown; mateIds?: unknown; team?: unknown; teamId?: unknown }
@@ -107,6 +122,7 @@ function startSession(opts?: unknown): void {
   current = { id: randomUUID(), startedAt: Date.now(), matches: [], ...(playlist ? { playlist } : {}), ...(mates.length ? { group: tg ?? { name: team, mates } } : {}) }
   tracker.setMates(mates)
   tracker.setPlaylist(playlist)
+  seedMmrNow(rankModeOf(playlist))
   connect()
   push()
   if (data.settings?.autoHud && !hud) openHud()
@@ -120,7 +136,7 @@ function stopSession(): void {
   tracker.setMates([])
   tracker.setPlaylist(0)
   ws?.close()
-  if (s.matches.length || s.mmr?.length) data = withSession(data, data.activeProfileId, { ...s, endedAt: Date.now() }) // session vide non conservée
+  if (s.matches.length || s.mmr?.some((p) => !seeded.has(p))) data = withSession(data, data.activeProfileId, { ...s, endedAt: Date.now() }) // session vide non conservée
   save(data)
   push()
 }
@@ -197,6 +213,7 @@ app.whenReady().then(() => {
     }
   })
   tracker.onRoster = (r) => void autoMmr(r)
+  tracker.onPlaylist = (pid) => { if (!current?.playlist || current.playlist === pid) seedMmrNow(rankModeOf(pid)) }
   ipcMain.handle('state:get', state)
   // Profils : verrouillés pendant une session (le suivi appartient au profil actif)
   const apply = (next: Data | null): boolean => {
