@@ -77,7 +77,8 @@ function state(): AppState {
     totalStats: computeStats(all.flatMap((s) => s.matches), Object.values(active()?.archive ?? {}).flat())
   }
 }
-const push = () => { win?.webContents.send('state', state()); hud?.webContents.send('state', state()) }
+// Fenêtres déjà détruites (fermeture : window-all-closed puis before-quit → stopSession) : on n'envoie rien.
+const push = () => { for (const w of [win, hud]) if (w && !w.isDestroyed()) w.webContents.send('state', state()) }
 
 function connect(): void {
   if (!current) return
