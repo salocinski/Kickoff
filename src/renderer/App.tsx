@@ -553,7 +553,7 @@ function SessionView({ st }: { st: AppState }) {
           <button className="btn" onClick={() => { setRetro(st.current!.matches.length ? st.current! : null); void k.stopSession() }}>Arrêter</button>
         </div>
       </header>
-      {st.autoMmr && <p className="muted">MMR automatique : {st.autoMmr}</p>}
+      {st.autoMmr && <p className="muted">{st.autoMmr}</p>}
       <LiveSession st={st} />
     </>
   )
