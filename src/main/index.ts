@@ -13,7 +13,7 @@ import { backup, eraseBackups, exportTo, load, readBackup, save, type Data } fro
 import { configureGame, findGameDir, gameStatus, type GameStatus } from './gameConfig'
 import { addMmrPoint, TEAM_SIZE } from '../core/ranks'
 import { lastMmr, parseRow, planMmr, rankModeOf, rowOf, type Roster } from '../core/scoreboard'
-import { readScoreboard } from './scoreboardOcr'
+import { closeOcr, openOcr, readScoreboard } from './scoreboardOcr'
 import { showToast } from './toast'
 
 const STATS_URL = 'ws://localhost:49124' // API Stats officielle de Rocket League : WebPort (49123 = TCP brut)
@@ -149,31 +149,36 @@ async function autoMmr(r: Roster): Promise<void> {
   const done = new Set<string>()
   const t0 = Date.now()
   logMmr('fin de match ' + r.id + ' · ' + mode + ' · ' + (r.won ? 'victoire' : 'défaite') + ' · joueurs ' + JSON.stringify(r.players))
-  // Essais en série (l'attente suit la fin de la lecture précédente : jamais deux OCR en parallèle), 2 s entre chaque, arrêt dès que tout est lu ou après 45 s.
-  for (let i = 0; run === autoRun && current && Date.now() - t0 < 45000; i++) {
-    await new Promise((res) => setTimeout(res, i === 0 ? 4000 : 2000))
-    if (run !== autoRun || !current) return
-    const read = await readScoreboard(r.won, size).catch((e): { error: string; png?: Buffer } => ({ error: String(e) }))
-    if ('error' in read) { say('essai ' + (i + 1) + ' : ' + read.error); if (read.png) saveFail(read.png); continue }
-    const rows = read.rows
-    const past = active()?.sessions ?? []
-    const tracked = [{ name: active()?.name ?? '', key: '' }, ...(current.group?.mates ?? []).map((n) => ({ name: n, key: n }))]
-    const todo = tracked.filter((t) => !done.has(t.key)).map((t) => ({ ...t, base: lastMmr(current!, past, mode, t.key, data.profiles.find((p) => p.name.toLowerCase() === t.name.toLowerCase())?.mmr) }))
-    const plan = planMmr(r, rows.map(parseRow), todo, size)
-    logMmr('essai ' + (i + 1) + ' : lu ' + JSON.stringify(rows) + ' → plan ' + JSON.stringify(plan))
-    if (!plan.length && read.png) saveFail(read.png)
-    if (!plan.length) say('essai ' + (i + 1) + ' : rien d’exploitable — lu ' + JSON.stringify(rows) + ' ; ' + (r.won ? 'victoire' : 'défaite') + ' ; lignes ' + todo.map((t) => t.name + '=' + (rowOf(r, t.name, size) ?? 'introuvable')).join(', '))
-    const fresh: string[] = []
-    for (const u of plan) {
-      const next = addMmrPoint(current, mode, u.mmr, Date.now(), u.key || undefined)
-      if (next) { current = next; done.add(u.key); fresh.push((tracked.find((t) => t.key === u.key)?.name ?? '?') + ' : ' + u.mmr + ' MMR') }
+  // Essais en série (l'attente suit la fin de la lecture précédente : jamais deux OCR en parallèle), 0,3 s entre chaque, PowerShell d'OCR ouvert une fois (dès la détection) et fermé en fin de lecture ; arrêt dès que tout est lu ou après 45 s.
+  openOcr() // chargé pendant l'attente du 1er essai
+  try {
+    for (let i = 0; run === autoRun && current && Date.now() - t0 < 45000; i++) {
+      await new Promise((res) => setTimeout(res, i === 0 ? 4000 : 300))
+      if (run !== autoRun || !current) return
+      const read = await readScoreboard(r.won, size).catch((e): { error: string; png?: Buffer } => ({ error: String(e) }))
+      if ('error' in read) { say('essai ' + (i + 1) + ' : ' + read.error); if (read.png) saveFail(read.png); continue }
+      const rows = read.rows
+      const past = active()?.sessions ?? []
+      const tracked = [{ name: active()?.name ?? '', key: '' }, ...(current.group?.mates ?? []).map((n) => ({ name: n, key: n }))]
+      const todo = tracked.filter((t) => !done.has(t.key)).map((t) => ({ ...t, base: lastMmr(current!, past, mode, t.key, data.profiles.find((p) => p.name.toLowerCase() === t.name.toLowerCase())?.mmr) }))
+      const plan = planMmr(r, rows.map(parseRow), todo, size)
+      logMmr('essai ' + (i + 1) + ' : lu ' + JSON.stringify(rows) + ' → plan ' + JSON.stringify(plan))
+      if (!plan.length && read.png) saveFail(read.png)
+      if (!plan.length) say('essai ' + (i + 1) + ' : rien d’exploitable — lu ' + JSON.stringify(rows) + ' ; ' + (r.won ? 'victoire' : 'défaite') + ' ; lignes ' + todo.map((t) => t.name + '=' + (rowOf(r, t.name, size) ?? 'introuvable')).join(', '))
+      const fresh: string[] = []
+      for (const u of plan) {
+        const next = addMmrPoint(current, mode, u.mmr, Date.now(), u.key || undefined)
+        if (next) { current = next; done.add(u.key); fresh.push((tracked.find((t) => t.key === u.key)?.name ?? '?') + ' : ' + u.mmr + ' MMR') }
+      }
+      if (fresh.length) {
+        save(withSession(data, data.activeProfileId, current))
+        say('MMR mis à jour (' + done.size + '/' + tracked.length + ')')
+        showToast('MMR mis à jour · ' + mode, fresh)
+      }
+      if (done.size === tracked.length) return
     }
-    if (fresh.length) {
-      save(withSession(data, data.activeProfileId, current))
-      say('MMR mis à jour (' + done.size + '/' + tracked.length + ')')
-      showToast('MMR mis à jour · ' + mode, fresh)
-    }
-    if (done.size === tracked.length) return
+  } finally {
+    if (run === autoRun) closeOcr() // une lecture plus récente garde le PowerShell
   }
 }
 
@@ -347,4 +352,5 @@ app.whenReady().then(() => {
 })
 
 app.on('before-quit', stopSession)
+app.on('before-quit', closeOcr)
 app.on('window-all-closed', () => app.quit())

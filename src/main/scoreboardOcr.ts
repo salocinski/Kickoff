@@ -1,5 +1,5 @@
 import { desktopCapturer } from 'electron'
-import { execFile } from 'node:child_process'
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,7 +10,55 @@ import { join } from 'node:path'
 // L'équipe gagnante est toujours affichée en haut, quelle que soit sa couleur.
 /** Par taille d'équipe : centre (en px sur 1080 de haut) de la 1re ligne du bloc gagnant (haut) et du bloc perdant (bas), et pas entre lignes. */
 const LAYOUT: Record<number, { top: number; bottom: number; pitch: number }> = { 1: { top: 348, bottom: 487, pitch: 0 }, 2: { top: 312, bottom: 513, pitch: 56.5 }, 3: { top: 328, bottom: 579, pitch: 54 } }
-const SCRIPT = "param($img,$yc,$pitch,$rows)\nAdd-Type -AssemblyName System.Runtime.WindowsRuntime\nAdd-Type -AssemblyName System.Drawing\n[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n$null=[Windows.Media.Ocr.OcrEngine,Windows.Foundation,ContentType=WindowsRuntime]\n$null=[Windows.Graphics.Imaging.BitmapDecoder,Windows.Foundation,ContentType=WindowsRuntime]\n$null=[Windows.Storage.StorageFile,Windows.Foundation,ContentType=WindowsRuntime]\n$m=[System.WindowsRuntimeSystemExtensions].GetMethods()|Where-Object{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'}|Select-Object -First 1\nfunction aw($op,$t){$x=$m.MakeGenericMethod($t).Invoke($null,@($op));$x.Wait(-1)|Out-Null;$x.Result}\n$eng=[Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()\n$bmp=[System.Drawing.Bitmap]::FromFile($img)\n$W=$bmp.Width;$H=$bmp.Height;$X0=0\nif($W -gt $H*16/9){$X0=[int](($W-$H*16/9)/2);$W=[int]($H*16/9)}\n$yc=[double]$yc;$pitch=[double]$pitch\n$out=@()\nfor($k=0;$k -lt [int]$rows;$k++){\n  $t=@()\n  foreach($z in @(@(0.2474,0.0344),@(0.2818,0.0354),@(0.2474,0.099))){\n    $r=New-Object System.Drawing.Rectangle ($X0+[int]($W*$z[0])),([int]($H*($yc+$k*$pitch-0.0231))),([int]($W*$z[1])),([int]($H*0.0463))\n    $c=$bmp.Clone($r,$bmp.PixelFormat)\n    $o=New-Object System.Drawing.Bitmap ($c.Width*3),($c.Height*3)\n    $g=[System.Drawing.Graphics]::FromImage($o);$g.InterpolationMode='HighQualityBicubic';$g.DrawImage($c,0,0,$o.Width,$o.Height);$g.Dispose()\n    $p=$img+'.row'+$k+'.png';$o.Save($p)\n    $f=aw ([Windows.Storage.StorageFile]::GetFileFromPathAsync($p)) ([Windows.Storage.StorageFile])\n    $s=aw ($f.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])\n    $d=aw ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($s)) ([Windows.Graphics.Imaging.BitmapDecoder])\n    $b=aw ($d.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])\n    $res=aw ($eng.RecognizeAsync($b)) ([Windows.Media.Ocr.OcrResult])\n    $t+=($res.Lines|ForEach-Object{$_.Text}) -join ' '\n    $s.Dispose();Remove-Item $p -ErrorAction SilentlyContinue\n  }\n  $out+=$t -join ' '\n}\n$bmp.Dispose()\nConvertTo-Json -Compress -InputObject @($out)\n"
+const SCRIPT = "Add-Type -AssemblyName System.Runtime.WindowsRuntime\nAdd-Type -AssemblyName System.Drawing\n[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n$null=[Windows.Media.Ocr.OcrEngine,Windows.Foundation,ContentType=WindowsRuntime]\n$null=[Windows.Graphics.Imaging.BitmapDecoder,Windows.Foundation,ContentType=WindowsRuntime]\n$null=[Windows.Storage.StorageFile,Windows.Foundation,ContentType=WindowsRuntime]\n$m=[System.WindowsRuntimeSystemExtensions].GetMethods()|Where-Object{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'}|Select-Object -First 1\nfunction aw($op,$t){$x=$m.MakeGenericMethod($t).Invoke($null,@($op));$x.Wait(-1)|Out-Null;$x.Result}\n$eng=[Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()\nwhile(($ln=[Console]::In.ReadLine()) -ne $null){\n$bmp=$null\ntry{\n$a=$ln -split \"\\|\";$img=$a[0];$yc=$a[1];$pitch=$a[2];$rows=$a[3]\n$bmp=[System.Drawing.Bitmap]::FromFile($img)\n$W=$bmp.Width;$H=$bmp.Height;$X0=0\nif($W -gt $H*16/9){$X0=[int](($W-$H*16/9)/2);$W=[int]($H*16/9)}\n$yc=[double]$yc;$pitch=[double]$pitch\n$out=@()\nfor($k=0;$k -lt [int]$rows;$k++){\n  $t=@()\n  foreach($z in @(@(0.2474,0.0344),@(0.2818,0.0354),@(0.2474,0.099))){\n    $r=New-Object System.Drawing.Rectangle ($X0+[int]($W*$z[0])),([int]($H*($yc+$k*$pitch-0.0231))),([int]($W*$z[1])),([int]($H*0.0463))\n    $c=$bmp.Clone($r,$bmp.PixelFormat)\n    $o=New-Object System.Drawing.Bitmap ($c.Width*3),($c.Height*3)\n    $g=[System.Drawing.Graphics]::FromImage($o);$g.InterpolationMode='HighQualityBicubic';$g.DrawImage($c,0,0,$o.Width,$o.Height);$g.Dispose()\n    $p=$img+'.row'+$k+'.png';$o.Save($p)\n    $f=aw ([Windows.Storage.StorageFile]::GetFileFromPathAsync($p)) ([Windows.Storage.StorageFile])\n    $s=aw ($f.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])\n    $d=aw ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($s)) ([Windows.Graphics.Imaging.BitmapDecoder])\n    $b=aw ($d.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])\n    $res=aw ($eng.RecognizeAsync($b)) ([Windows.Media.Ocr.OcrResult])\n    $t+=($res.Lines|ForEach-Object{$_.Text}) -join ' '\n    $s.Dispose();Remove-Item $p -ErrorAction SilentlyContinue\n  }\n  $out+=$t -join ' '\n}\n$bmp.Dispose()\n$j=ConvertTo-Json -Compress -InputObject @($out)\n}catch{if($bmp){$bmp.Dispose()};$j=ConvertTo-Json -Compress -InputObject @{error=$_.Exception.Message}}\n[Console]::Out.WriteLine($j);[Console]::Out.Flush()\n}\n"
+
+// PowerShell persistant : ouvert à la première détection de fin de match (openOcr), réutilisé par chaque essai, fermé en fin de lecture (closeOcr).
+// Protocole : une ligne « image|yc|pitch|lignes » en entrée, une ligne JSON (tableau de textes, ou {error}) en sortie. Requêtes sérialisées.
+let ps: ChildProcessWithoutNullStreams | undefined
+let dir = ''
+let buf = ''
+let waiter: { ok: (l: string) => void; ko: (e: Error) => void } | undefined
+let queue: Promise<unknown> = Promise.resolve()
+
+/** Lance (ou réutilise) le PowerShell d'OCR ; l'appeler tôt masque son temps de chargement. */
+export function openOcr(): ChildProcessWithoutNullStreams {
+  if (ps) return ps
+  if (dir) rmSync(dir, { recursive: true, force: true }) // reste d'un processus tombé
+  dir = mkdtempSync(join(tmpdir(), 'kickoff-ocr-'))
+  const script = join(dir, 'ocr.ps1')
+  writeFileSync(script, String.fromCharCode(0xfeff) + SCRIPT) // BOM : PowerShell 5 lit sinon le script en ANSI
+  const p = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script], { windowsHide: true })
+  buf = ''
+  p.stdout.setEncoding('utf8')
+  p.stdout.on('data', (d: string) => {
+    buf += d
+    for (let n = buf.indexOf('\n'); n >= 0; n = buf.indexOf('\n')) { const l = buf.slice(0, n).trim(); buf = buf.slice(n + 1); if (l) { const w = waiter; waiter = undefined; w?.ok(l) } }
+  })
+  p.on('error', (e) => { if (ps === p) ps = undefined; const w = waiter; waiter = undefined; w?.ko(e) })
+  p.on('exit', () => { if (ps === p) ps = undefined; const w = waiter; waiter = undefined; w?.ko(new Error('PowerShell OCR arrêté')) })
+  ps = p
+  return p
+}
+
+/** Ferme le PowerShell d'OCR et supprime ses fichiers temporaires. */
+export function closeOcr(): void {
+  ps?.kill()
+  ps = undefined
+  if (dir) rmSync(dir, { recursive: true, force: true })
+  dir = ''
+}
+
+const ask = (line: string): Promise<string> => {
+  const run = (): Promise<string> => new Promise((ok, ko) => {
+    const p = openOcr()
+    const timer = setTimeout(() => { p.kill(); ko(new Error('délai OCR dépassé (20 s)')) }, 20000)
+    waiter = { ok: (l) => { clearTimeout(timer); ok(l) }, ko: (e) => { clearTimeout(timer); ko(e) } }
+    p.stdin.write(line + '\n')
+  })
+  const r = queue.then(run, run)
+  queue = r.catch(() => undefined)
+  return r
+}
 
 /** Capture la fenêtre de Rocket League et lit le texte (variation, MMR) des lignes de l'équipe (`won` : bloc du haut) ; `error` dit pourquoi si indisponible. */
 export async function readScoreboard(won: boolean, rows: number): Promise<{ rows: string[]; png: Buffer } | { error: string; png?: Buffer }> {
@@ -20,19 +68,16 @@ export async function readScoreboard(won: boolean, rows: number): Promise<{ rows
   const src = all.find((s) => s.name.includes('Rocket League'))
   if (!src) return { error: 'fenêtre « Rocket League » introuvable (fenêtres vues : ' + all.map((s) => s.name).slice(0, 8).join(' | ') + ')' }
   if (src.thumbnail.isEmpty()) return { error: 'capture de la fenêtre vide' }
-  const dir = mkdtempSync(join(tmpdir(), 'kickoff-ocr-'))
+  const png = src.thumbnail.toPNG()
   try {
+    openOcr()
     const img = join(dir, 'fenetre.png')
-    const script = join(dir, 'ocr.ps1')
-    const png = src.thumbnail.toPNG()
     writeFileSync(img, png)
-    writeFileSync(script, String.fromCharCode(0xfeff) + SCRIPT) // BOM : PowerShell 5 lit sinon le script en ANSI
-    const out = await new Promise<string>((res, rej) => execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, img, String((won ? l.top : l.bottom) / 1080), String(l.pitch / 1080), String(rows)], { timeout: 20000, windowsHide: true }, (e, so) => (e ? rej(e) : res(so))))
-    const rowsText: unknown = JSON.parse(out)
-    return Array.isArray(rowsText) && rowsText.every((x) => typeof x === 'string') ? { rows: rowsText, png } : { error: 'sortie OCR inattendue', png }
+    const out: unknown = JSON.parse(await ask([img, (won ? l.top : l.bottom) / 1080, l.pitch / 1080, rows].join('|')))
+    if (Array.isArray(out) && out.every((x) => typeof x === 'string')) return { rows: out, png }
+    const msg = typeof out === 'object' && out !== null && 'error' in out ? String((out as { error: unknown }).error) : 'sortie OCR inattendue'
+    return { error: msg, png }
   } catch (e) {
     return { error: 'OCR en échec : ' + (e instanceof Error ? e.message.split('\n')[0] : String(e)) }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
   }
 }
