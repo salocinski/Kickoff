@@ -156,11 +156,13 @@ const logMmr = (msg: string): void => {
     appendFileSync(f, new Date().toISOString() + ' ' + msg + '\n')
   } catch { /* le journal ne doit jamais bloquer la lecture */ }
 }
-const say = (msg: string): void => { autoMmrStatus = msg; console.log('[MMR auto] ' + msg); logMmr(msg); push() }
+// `status` : texte affiché dans l'interface (vide = l'efface) ; sans lui, `msg` va seulement au journal et à la console.
+const say = (msg: string, status?: string): void => { if (status !== undefined) autoMmrStatus = status; console.log('[MMR auto] ' + msg); logMmr(msg); push() }
+const syncStatus = (ok: number, total: number): string => (ok >= total ? 'Synchronisation réussie' : 'Synchronisation en cours (' + ok + '/' + total + ')')
 async function autoMmr(r: Roster): Promise<void> {
   const mode = rankModeOf(r.playlist)
   if (!current) return
-  if (!mode) return say('ignoré : playlist ' + r.playlist + ' non classée')
+  if (!mode) return say('ignoré : playlist ' + r.playlist + ' non classée', '')
   const run = ++autoRun
   const size = TEAM_SIZE[mode]
   const done = new Set<string>()
@@ -168,6 +170,8 @@ async function autoMmr(r: Roster): Promise<void> {
   logMmr('fin de match ' + r.id + ' · ' + mode + ' · ' + (r.won ? 'victoire' : 'défaite') + ' · joueurs ' + JSON.stringify(r.players))
   // Essais en série (l'attente suit la fin de la lecture précédente : jamais deux OCR en parallèle), 0,3 s entre chaque, PowerShell d'OCR ouvert une fois (dès la détection) et fermé en fin de lecture ; arrêt dès que tout est lu ou après 45 s.
   openOcr() // chargé pendant l'attente du 1er essai
+  const total = 1 + (current.group?.mates.length ?? 0)
+  say('synchronisation démarrée', syncStatus(0, total))
   try {
     for (let i = 0; run === autoRun && current && Date.now() - t0 < 45000; i++) {
       await new Promise((res) => setTimeout(res, i === 0 ? 4000 : 300))
@@ -189,7 +193,7 @@ async function autoMmr(r: Roster): Promise<void> {
       }
       if (fresh.length) {
         save(withSession(data, data.activeProfileId, current))
-        say('MMR mis à jour (' + done.size + '/' + tracked.length + ')')
+        say('MMR mis à jour (' + done.size + '/' + tracked.length + ')', syncStatus(done.size, tracked.length))
         showToast('MMR mis à jour · ' + mode, fresh)
       }
       if (done.size === tracked.length) return
