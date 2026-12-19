@@ -24,6 +24,14 @@ export function lastMmr(cur: Session, past: Session[], mode: RankMode, player = 
   return pts[0]?.mmr
 }
 
+/** Reprise d'office au début d'une session : pour chaque joueur suivi sans saisie dans ce mode, son dernier MMR connu (sessions passées, MMR de départ du profil). */
+export function seedMmr(cur: Session, past: Session[], mode: RankMode, players: { key: string; base?: MmrPoint[] }[]): { key: string; mmr: number }[] {
+  return players.flatMap((p) => {
+    const mmr = mmrOf(cur.mmr, p.key).some((x) => x.mode === mode) ? undefined : lastMmr(cur, past, mode, p.key, p.base)
+    return mmr === undefined ? [] : [{ key: p.key, mmr }]
+  })
+}
+
 /** Rang d'une ligne dans le bloc de son équipe : les lignes sont triées par score décroissant.
  *  null si le classement est ambigu : égalité de score, ou joueur parti (lignes décalées). */
 export function rowOf(r: Roster, name: string, size: number): number | null {
