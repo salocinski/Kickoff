@@ -2,14 +2,16 @@ import { BrowserWindow, screen } from 'electron'
 
 const SECONDS = 10
 let toast: BrowserWindow | null = null
+let toastTitle = ''
 let timer: ReturnType<typeof setTimeout> | undefined
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
 
 /** Notification temporaire (10 s) au premier plan, sans voler le focus ni capter la souris, sur l'écran où se trouve le curseur.
  *  shortcut: écran = celui du curseur (pas de lecture de la position exacte de la fenêtre du jeu) ; invisible en plein écran exclusif. */
-export function showToast(title: string, lines: string[]): void {
+export function showToast(title: string, lines: string[], seconds = SECONDS): void {
   clearTimeout(timer)
+  toastTitle = title
   toast?.destroy()
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
   const W = 340
@@ -26,5 +28,10 @@ export function showToast(title: string, lines: string[]): void {
   w.setIgnoreMouseEvents(true)
   void w.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html)).then(() => { if (!w.isDestroyed()) w.showInactive() })
   w.on('closed', () => { if (toast === w) toast = null })
-  timer = setTimeout(() => { if (!w.isDestroyed()) w.destroy() }, SECONDS * 1000)
+  timer = setTimeout(() => { if (!w.isDestroyed()) w.destroy() }, seconds * 1000)
+}
+
+/** Ferme la notification seulement si c'est encore celle-ci (une notification plus récente n'est pas touchée). */
+export function hideToast(title: string): void {
+  if (toast && toastTitle === title) { clearTimeout(timer); toast.destroy() }
 }
