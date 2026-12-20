@@ -14,7 +14,7 @@ import { configureGame, findGameDir, gameStatus, type GameStatus } from './gameC
 import { addMmrPoint, TEAM_SIZE, type RankMode } from '../core/ranks'
 import { lastMmr, parseRow, planMmr, rankModeOf, rowOf, seedMmr, type Roster } from '../core/scoreboard'
 import { closeOcr, openOcr, readScoreboard } from './scoreboardOcr'
-import { showToast } from './toast'
+import { hideToast, showToast } from './toast'
 
 const STATS_URL = 'ws://localhost:49124' // API Stats officielle de Rocket League : WebPort (49123 = TCP brut)
 let data: Data
@@ -167,11 +167,14 @@ async function autoMmr(r: Roster): Promise<void> {
   const size = TEAM_SIZE[mode]
   const done = new Set<string>()
   const t0 = Date.now()
+  const lines: string[] = [] // MMR déjà lus, cumulés sur tous les essais
   logMmr('fin de match ' + r.id + ' · ' + mode + ' · ' + (r.won ? 'victoire' : 'défaite') + ' · joueurs ' + JSON.stringify(r.players))
   // Essais en série (l'attente suit la fin de la lecture précédente : jamais deux OCR en parallèle), 0,3 s entre chaque, PowerShell d'OCR ouvert une fois (dès la détection) et fermé en fin de lecture ; arrêt dès que tout est lu ou après 45 s.
   openOcr() // chargé pendant l'attente du 1er essai
   const total = 1 + (current.group?.mates.length ?? 0)
   say('synchronisation démarrée', syncStatus(0, total))
+  const syncTitle = 'Synchronisation en cours · ' + mode
+  showToast(syncTitle, [], 50) // filet : la lecture s'arrête au plus tard à 45 s
   try {
     for (let i = 0; run === autoRun && current && Date.now() - t0 < 45000; i++) {
       await new Promise((res) => setTimeout(res, i === 0 ? 4000 : 300))
@@ -186,20 +189,22 @@ async function autoMmr(r: Roster): Promise<void> {
       logMmr('essai ' + (i + 1) + ' : lu ' + JSON.stringify(rows) + ' → plan ' + JSON.stringify(plan))
       if (!plan.length && read.png) saveFail(read.png)
       if (!plan.length) say('essai ' + (i + 1) + ' : rien d’exploitable — lu ' + JSON.stringify(rows) + ' ; ' + (r.won ? 'victoire' : 'défaite') + ' ; lignes ' + todo.map((t) => t.name + '=' + (rowOf(r, t.name, size) ?? 'introuvable')).join(', '))
-      const fresh: string[] = []
+      let any = false
       for (const u of plan) {
         const next = addMmrPoint(current, mode, u.mmr, Date.now(), u.key || undefined)
-        if (next) { current = next; done.add(u.key); fresh.push((tracked.find((t) => t.key === u.key)?.name ?? '?') + ' : ' + u.mmr + ' MMR') }
+        if (next) { current = next; done.add(u.key); any = true; lines.push((tracked.find((t) => t.key === u.key)?.name ?? '?') + ' : ' + u.mmr + ' MMR') }
       }
-      if (fresh.length) {
+      if (any) {
         save(withSession(data, data.activeProfileId, current))
         say('MMR mis à jour (' + done.size + '/' + tracked.length + ')', syncStatus(done.size, tracked.length))
-        showToast('MMR mis à jour · ' + mode, fresh)
+        // La notification de synchronisation reste affichée tant que tout n'est pas lu
+        if (done.size >= tracked.length) showToast('MMR mis à jour · ' + mode, lines)
+        else showToast(syncTitle, [...lines, syncStatus(done.size, tracked.length)], 50)
       }
       if (done.size === tracked.length) return
     }
   } finally {
-    if (run === autoRun) closeOcr() // une lecture plus récente garde le PowerShell
+    if (run === autoRun) { closeOcr(); hideToast(syncTitle) } // une lecture plus récente garde le PowerShell et sa notification
   }
 }
 
