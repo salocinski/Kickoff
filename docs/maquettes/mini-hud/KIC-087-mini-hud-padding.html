@@ -1,0 +1,93 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>KIC-087 · Mini-HUD : variantes de padding</title>
+<style>
+:root{color-scheme:dark;font-family:'Segoe UI',system-ui,sans-serif;--muted:#ffffff99}
+body{margin:0;padding:24px;color:#fff;background:#0a1030}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:28px 0 8px}p.lead{color:var(--muted);margin:0 0 18px}
+.grid{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}.col{display:flex;flex-direction:column;gap:10px}
+.col h3{margin:0;font-size:14px}.col p{margin:0;color:var(--muted);font-size:12px;max-width:300px}.col em{font-size:11px;color:#ffffff66;font-style:normal}
+.lbl{font-size:11px;color:#ffffff66;margin-top:6px}
+.hudwin{border:1px solid #ffffff33;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(135deg,#0a1a3f,#1a0f2e 70%,#3a1608)}
+.hudbar{display:flex;justify-content:space-between;align-items:center;letter-spacing:2px;color:#ffffff88}
+.hudbar b{font-weight:600}.hudbar span{color:#ffffffaa}
+.t{display:flex;align-items:center}.mmr{font-weight:900}.mmr i{font-style:normal;font-weight:800}.up{color:#4ade80}
+.dots{display:flex}.dots i{border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;background:#22c55e;color:#04210e}.dots .d{background:#ef4444;color:#fff}
+.cells{display:grid;grid-template-columns:repeat(3,1fr);text-align:center}.cell{background:#0006;border-radius:10px}.cell b{display:block}.cell small{color:var(--muted);white-space:nowrap}
+small{color:var(--muted)}
+.compact{width:280px}.compact .hudbar{height:20px;padding:0 6px 0 10px;font-size:9px}.compact .hudbody{padding:0 8px 6px}.compact .t{gap:8px}.compact .ic{width:32px;height:32px}.compact .mmr{font-size:22px}.compact small{font-size:10px}.compact .dots{gap:4px;margin:4px 0 0}.compact .dots i{width:20px;height:20px;font-size:10px}.compact .mmr.sm{font-size:16px;margin-top:6px}.compact .cells{gap:4px;margin-top:6px}.compact .cell{padding:4px 3px}.compact .cell b{font-size:14px}.compact .cell small{font-size:8px}
+.standard{width:320px}.standard .hudbar{height:24px;padding:0 8px 0 12px;font-size:10px}.standard .hudbody{padding:2px 14px 10px}.standard .t{gap:10px}.standard .ic{width:40px;height:40px}.standard .mmr{font-size:26px}.standard small{font-size:11px}.standard .dots{gap:6px;margin:6px 0 0}.standard .dots i{width:24px;height:24px;font-size:11px}.standard .mmr.sm{font-size:18px;margin-top:10px}.standard .cells{gap:6px;margin-top:8px}.standard .cell{padding:6px 4px}.standard .cell b{font-size:16px}.standard .cell small{font-size:9px}
+.aere{width:360px}.aere .hudbar{height:28px;padding:0 10px 0 20px;font-size:11px}.aere .hudbody{padding:6px 20px 16px}.aere .t{gap:14px}.aere .ic{width:48px;height:48px}.aere .mmr{font-size:30px}.aere small{font-size:12px}.aere .dots{gap:8px;margin:10px 0 0}.aere .dots i{width:26px;height:26px;font-size:12px}.aere .mmr.sm{font-size:20px;margin-top:14px}.aere .cells{gap:8px;margin-top:12px}.aere .cell{padding:9px 6px}.aere .cell b{font-size:18px}.aere .cell small{font-size:10px}
+.glass{background:#ffffff12;border:1px solid #ffffff22;border-radius:14px;padding:16px 20px;max-width:640px}
+.strow{display:flex;align-items:center;gap:16px;padding:10px 0}.strow+.strow{border-top:1px solid #ffffff14}.strow .g{flex:1}.strow b{display:block}.strow small{font-size:12px}
+.seg{display:flex;border:1px solid #ffffff33;border-radius:20px;overflow:hidden}.seg span{padding:7px 16px;font-size:13px;color:var(--muted)}.seg .on{background:#1873ff;color:#fff;font-weight:700}
+ul{color:var(--muted);font-size:13px;line-height:1.6}
+</style><body>
+<h1>KIC-087 · Mini-HUD : variantes de padding interne</h1>
+<p class="lead">Maquettes (non codées). Chaque variante est montrée repliée puis dépliée. Elles diffèrent par la barre, les marges, l'icône, la taille des textes et la taille de la fenêtre.</p>
+<div class="grid">
+<div class="col"><h3>A · Compact</h3><p>Barre 20 px · marges 8 px · icône 32 px. Pour ne pas masquer le jeu.</p><em>Fenêtre 280 × 88 px (repliée) · 280 × 168 px (dépliée)</em>
+<div class="lbl">Replié</div>
+<div class="hudwin compact">
+ <div class="hudbar"><b>KICKOFF</b><span>✕</span></div>
+ <div class="hudbody">
+  <div class="t"><svg class="ic" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#c9a227"/><text x="20" y="26" text-anchor="middle" font-size="16" font-weight="800" fill="#2b1f00">GC</text></svg>
+   <div><div class="mmr">1 247 <i class="up">▲ +9</i></div><small>Grand Champion I · 2v2</small></div></div>
+  <div class="dots"><i class="v">V</i><i class="d">D</i><i class="v">V</i><i class="v">V</i><i class="d">D</i><i class="v">V</i></div>
+  
+ </div></div><div class="lbl">Déplié</div>
+<div class="hudwin compact">
+ <div class="hudbar"><b>KICKOFF</b><span>✕</span></div>
+ <div class="hudbody">
+  <div class="t"><svg class="ic" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#c9a227"/><text x="20" y="26" text-anchor="middle" font-size="16" font-weight="800" fill="#2b1f00">GC</text></svg>
+   <div><div class="mmr">1 247 <i class="up">▲ +9</i></div><small>Grand Champion I · 2v2</small></div></div>
+  <div class="dots"><i class="v">V</i><i class="d">D</i><i class="v">V</i><i class="v">V</i><i class="d">D</i><i class="v">V</i></div>
+  <div class="mmr sm">62 % <i class="up">8 V / 5 D</i></div>
+  <div class="cells"><div class="cell"><b>2,1</b><small>Buts</small></div><div class="cell"><b>1,4</b><small>Passes</small></div><div class="cell"><b>3,0</b><small>Arrêts</small></div></div>
+ </div></div></div><div class="col"><h3>B · Standard (actuel)</h3><p>Barre 24 px · marges 14 px · icône 40 px. Rendu d'aujourd'hui, sert de référence.</p><em>Fenêtre 320 × 104 px (repliée) · 320 × 210 px (dépliée)</em>
+<div class="lbl">Replié</div>
+<div class="hudwin standard">
+ <div class="hudbar"><b>KICKOFF</b><span>✕</span></div>
+ <div class="hudbody">
+  <div class="t"><svg class="ic" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#c9a227"/><text x="20" y="26" text-anchor="middle" font-size="16" font-weight="800" fill="#2b1f00">GC</text></svg>
+   <div><div class="mmr">1 247 <i class="up">▲ +9</i></div><small>Grand Champion I · 2v2</small></div></div>
+  <div class="dots"><i class="v">V</i><i class="d">D</i><i class="v">V</i><i class="v">V</i><i class="d">D</i><i class="v">V</i></div>
+  
+ </div></div><div class="lbl">Déplié</div>
+<div class="hudwin standard">
+ <div class="hudbar"><b>KICKOFF</b><span>✕</span></div>
+ <div class="hudbody">
+  <div class="t"><svg class="ic" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#c9a227"/><text x="20" y="26" text-anchor="middle" font-size="16" font-weight="800" fill="#2b1f00">GC</text></svg>
+   <div><div class="mmr">1 247 <i class="up">▲ +9</i></div><small>Grand Champion I · 2v2</small></div></div>
+  <div class="dots"><i class="v">V</i><i class="d">D</i><i class="v">V</i><i class="v">V</i><i class="d">D</i><i class="v">V</i></div>
+  <div class="mmr sm">62 % <i class="up">8 V / 5 D</i></div>
+  <div class="cells"><div class="cell"><b>2,1</b><small>Buts</small></div><div class="cell"><b>1,4</b><small>Passes</small></div><div class="cell"><b>3,0</b><small>Arrêts</small></div></div>
+ </div></div></div><div class="col"><h3>C · Aéré</h3><p>Barre 28 px · marges 20 px · icône 48 px. Plus lisible à distance, plus grand.</p><em>Fenêtre 360 × 132 px (repliée) · 360 × 254 px (dépliée)</em>
+<div class="lbl">Replié</div>
+<div class="hudwin aere">
+ <div class="hudbar"><b>KICKOFF</b><span>✕</span></div>
+ <div class="hudbody">
+  <div class="t"><svg class="ic" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#c9a227"/><text x="20" y="26" text-anchor="middle" font-size="16" font-weight="800" fill="#2b1f00">GC</text></svg>
+   <div><div class="mmr">1 247 <i class="up">▲ +9</i></div><small>Grand Champion I · 2v2</small></div></div>
+  <div class="dots"><i class="v">V</i><i class="d">D</i><i class="v">V</i><i class="v">V</i><i class="d">D</i><i class="v">V</i></div>
+  
+ </div></div><div class="lbl">Déplié</div>
+<div class="hudwin aere">
+ <div class="hudbar"><b>KICKOFF</b><span>✕</span></div>
+ <div class="hudbody">
+  <div class="t"><svg class="ic" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#c9a227"/><text x="20" y="26" text-anchor="middle" font-size="16" font-weight="800" fill="#2b1f00">GC</text></svg>
+   <div><div class="mmr">1 247 <i class="up">▲ +9</i></div><small>Grand Champion I · 2v2</small></div></div>
+  <div class="dots"><i class="v">V</i><i class="d">D</i><i class="v">V</i><i class="v">V</i><i class="d">D</i><i class="v">V</i></div>
+  <div class="mmr sm">62 % <i class="up">8 V / 5 D</i></div>
+  <div class="cells"><div class="cell"><b>2,1</b><small>Buts</small></div><div class="cell"><b>1,4</b><small>Passes</small></div><div class="cell"><b>3,0</b><small>Arrêts</small></div></div>
+ </div></div></div>
+</div>
+<h2>Réglage dans Paramètres (section « Mini-HUD », sous l'interrupteur existant)</h2>
+<div class="glass">
+ <div class="strow"><div class="g"><b>Ouvrir le mini-HUD au début d'une session</b><small>La petite fenêtre au premier plan s'affiche seule au démarrage du suivi.</small></div><div class="seg"><span class="on">Activé</span></div></div>
+ <div class="strow"><div class="g"><b>Densité du mini-HUD</b><small>Espacement interne et taille de la fenêtre. Appliqué tout de suite au HUD ouvert.</small></div>
+  <div class="seg"><span>Compact</span><span class="on">Standard</span><span>Aéré</span></div></div>
+</div>
+<h2>Proposition technique</h2>
+<ul><li>Réglage <code>hudDensity</code> : <code>compact | standard | aere</code>, défaut <code>standard</code> (aucun changement pour l'existant).</li>
+<li>Le HUD reçoit la valeur via l'état (comme <code>autoHud</code>) et applique une classe CSS ; les variantes sont des variables CSS.</li>
+<li>La taille de la fenêtre (<code>HUD_W</code>, <code>HUD_H</code>) dépend de la densité, donc l'application redimensionne le HUD ouvert au changement.</li></ul>
+</body></html>

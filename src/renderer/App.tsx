@@ -778,6 +778,12 @@ function SettingsView({ st }: { st: AppState }) {
           <div className="stgrow"><b>Ouvrir le mini-HUD au début d'une session</b><small>La petite fenêtre au premier plan s'affiche seule au démarrage du suivi.</small></div>
           <Switch on={st.settings.autoHud} label="Ouvrir le mini-HUD au début d'une session" onChange={(v) => void k.setSetting('autoHud', v)} />
         </div>
+        <div className="strow">
+          <div className="stgrow"><b>Densité du mini-HUD</b><small>Espacement interne et taille de la fenêtre. Appliqué tout de suite au mini-HUD ouvert.</small></div>
+          <div className="pills" role="group" aria-label="Densité du mini-HUD" style={{ margin: 0 }}>
+            {(['compact', 'standard', 'aere'] as const).map((d) => <button key={d} className={st.settings.hudDensity === d ? 'pill on' : 'pill'} aria-pressed={st.settings.hudDensity === d} onClick={() => void k.setSetting('hudDensity', d)}>{{ compact: 'Compact', standard: 'Standard', aere: 'Aéré' }[d]}</button>)}
+          </div>
+        </div>
       </section>
       <section className="glass">
         <h3>Données</h3>
