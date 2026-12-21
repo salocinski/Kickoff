@@ -3,7 +3,7 @@ import type { ModeAgg, ModeStats } from './core/stats'
 import type { GameStatus } from './main/gameConfig'
 import type { Season } from './core/seasons'
 import type { TeamArchive } from './core/group'
-import type { HudDensity } from './core/profiles'
+import type { HudDensity, HudStyle } from './core/profiles'
 
 /** Équipe enregistrée vue par l'interface : joueurs existants, disponibilité pour le profil actif. */
 export interface TeamInfo {
@@ -33,7 +33,7 @@ export interface AppState {
   profiles: ProfileInfo[]
   activeProfileId: string // '' si aucun profil
   mainProfileId: string // profil principal : suivi à chaque lancement, toujours affiché ; '' si aucun profil
-  settings: { autoHud: boolean; hudDensity: HudDensity; openAtLogin: boolean } // mini-HUD automatique et sa densité ; démarrage avec Windows (état du système)
+  settings: { autoHud: boolean; hudDensity: HudDensity; hudStyle: HudStyle; openAtLogin: boolean } // mini-HUD automatique, sa densité (cartouche) et son style ; démarrage avec Windows (état du système)
   playerName: string // pseudo du profil actif
   connected: boolean // WebSocket du jeu connecté
   autoMmr: string // dernier état de la lecture automatique du MMR ('' = aucun)
@@ -58,7 +58,7 @@ export interface KickoffApi {
   setMainProfile(id: string): Promise<boolean>
   setProfileHidden(id: string, hidden: boolean): Promise<boolean> // false pour le profil principal (toujours affiché)
   setProfileMmr(id: string, mode: '1v1' | '2v2' | '3v3', mmr: number): Promise<boolean> // MMR de départ d'un profil, hors session ; false si profil, mode ou valeur (entier de 0 à 3000) invalide
-  setSetting(key: 'autoHud' | 'openAtLogin' | 'hudDensity', value: boolean | HudDensity): Promise<boolean> // hudDensity : valeur inconnue refusée (false) ; openAtLogin : application installée seulement
+  setSetting(key: 'autoHud' | 'openAtLogin' | 'hudDensity' | 'hudStyle', value: boolean | HudDensity | HudStyle): Promise<boolean> // hudDensity, hudStyle : valeur inconnue refusée (false) ; openAtLogin : application installée seulement
   exportData(): Promise<'ok' | 'cancel'>
   eraseData(scope: { history: boolean; all: boolean }): Promise<'ok' | 'cancel' | 'busy'> // efface après confirmation détaillée ; all inclut l'historique ; irréversible
   restoreData(): Promise<'ok' | 'cancel' | 'invalid' | 'busy'> // remplace toutes les données après confirmation et copie de sécurité

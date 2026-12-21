@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, screen } from 'electron'
 import { join } from 'node:path'
 import { appendFileSync, statSync, truncateSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
@@ -6,7 +6,7 @@ import { computeStats, computeStatsByMode, periodStart } from '../core/stats'
 import { MatchTracker } from '../core/tracker'
 import { addSeason, closeSeason, parseDay, removeSeason, reopenSeason } from '../core/seasons'
 import { createTeam, deleteTeam, teamAvailable, teamGroup } from '../core/teams'
-import { addProfile, clearAll, clearHistory, compactSeason, dataSummary, ensureMain, removeProfile, renameProfile, selectProfile, setMainProfile, setProfileHidden, setProfileMmr, startOnMain, withSession, HUD_DENSITIES, type HudDensity } from '../core/profiles'
+import { addProfile, clearAll, clearHistory, compactSeason, dataSummary, ensureMain, removeProfile, renameProfile, selectProfile, setMainProfile, setProfileHidden, setProfileMmr, startOnMain, withSession, HUD_DENSITIES, HUD_STYLES, type HudDensity, type HudStyle } from '../core/profiles'
 import type { Session } from '../core/types'
 import type { AppState } from '../shared'
 import { backup, eraseBackups, exportTo, load, readBackup, save, type Data } from './store'
@@ -35,19 +35,38 @@ const active = () => data.profiles.find((p) => p.id === data.activeProfileId)
 const HUD_SIZE: Record<HudDensity, { w: number; h: [number, number] }> = { compact: { w: 280, h: [88, 176] }, standard: { w: 320, h: [104, 210] }, aere: { w: 360, h: [126, 254] } }
 let hudOpen = false // HUD déplié
 const hudDensity = (): HudDensity => data.settings?.hudDensity ?? 'standard'
-const sizeHud = (): void => { const s = HUD_SIZE[hudDensity()]; hud?.setContentSize(s.w, s.h[hudOpen ? 1 : 0]) }
+const hudStyle = (): HudStyle => data.settings?.hudStyle ?? 'carte'
+// Styles sans fond (KIC-089) : largeur et hauteur [replié, déplié] ; la densité ne vaut que pour la cartouche. shortcut: tailles réglées sur les maquettes, à ajuster à l'usage
+const STYLE_SIZE: Record<Exclude<HudStyle, 'carte'>, { w: [number, number]; h: [number, number] }> = {
+  texte: { w: [240, 240], h: [84, 84] }, ticker: { w: [400, 400], h: [34, 34] }, anneau: { w: [220, 220], h: [92, 92] }, barre: { w: [230, 230], h: [76, 76] },
+  pastille: { w: [72, 250], h: [64, 64] }, rail: { w: [64, 64], h: [210, 210] }, evenement: { w: [380, 380], h: [190, 190] }
+}
+const hudSize = (): { w: number; h: number } => {
+  const i = hudOpen ? 1 : 0, st = hudStyle()
+  if (st === 'carte') { const s = HUD_SIZE[hudDensity()]; return { w: s.w, h: s.h[i] } }
+  return { w: STYLE_SIZE[st].w[i], h: STYLE_SIZE[st].h[i] }
+}
+const sizeHud = (): void => { if (hud) { const s = hudSize(); hud.setContentSize(s.w, s.h) } }
+// Position de départ : le ticker en haut au centre, le rail au bord droit, le reste en haut à gauche (déplaçable ensuite) ; l'événement laisse passer les clics (fenêtre vide la plupart du temps)
+function placeHud(): void {
+  if (!hud) return
+  const a = screen.getPrimaryDisplay().workArea, s = hudSize(), st = hudStyle()
+  hud.setPosition(st === 'ticker' ? Math.round(a.x + (a.width - s.w) / 2) : st === 'rail' ? a.x + a.width - s.w - 14 : a.x + 24, st === 'rail' ? a.y + 10 : st === 'ticker' ? a.y : a.y + 24)
+  hud.setIgnoreMouseEvents(st === 'evenement')
+}
 const loadPage = (w: BrowserWindow, hash = '') => {
   if (process.env['ELECTRON_RENDERER_URL']) w.loadURL(process.env['ELECTRON_RENDERER_URL'] + hash)
   else w.loadFile(join(__dirname, '../renderer/index.html'), hash ? { hash: hash.slice(1) } : undefined)
 }
 function openHud(): void {
   const h = new BrowserWindow({
-    width: HUD_SIZE[hudDensity()].w, height: HUD_SIZE[hudDensity()].h[0], x: 24, y: 24, useContentSize: true, title: 'Kickoff HUD',
-    frame: false, resizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true,
+    width: hudSize().w, height: hudSize().h, x: 24, y: 24, useContentSize: true, title: 'Kickoff HUD',
+    frame: false, transparent: true, resizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true,
     webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true }
   })
   hud = h
   hudOpen = false
+  placeHud()
   h.setAlwaysOnTop(true, 'screen-saver') // au-dessus d'une fenêtre plein écran
   h.on('closed', () => { hud = null })
   loadPage(h, '#hud')
@@ -60,7 +79,7 @@ function state(): AppState {
     profiles: data.profiles.map(({ id, name, hidden, mmr }) => ({ id, name, ...(hidden ? { hidden: true } : {}), ...(mmr ? { mmr } : {}) })),
     activeProfileId: data.activeProfileId,
     mainProfileId: data.mainProfileId ?? '',
-    settings: { autoHud: data.settings?.autoHud === true, hudDensity: hudDensity(), openAtLogin },
+    settings: { autoHud: data.settings?.autoHud === true, hudDensity: hudDensity(), hudStyle: hudStyle(), openAtLogin },
     playerName: active()?.name ?? '',
     connected,
     autoMmr: autoMmrStatus,
@@ -271,6 +290,15 @@ app.whenReady().then(() => {
   ipcMain.handle('profile:mmr', (_e, id: unknown, mode: unknown, mmr: unknown) => applyData(setProfileMmr(data, String(id), mode, mmr, Date.now())))
   ipcMain.handle('setting:set', (_e, key: unknown, value: unknown) => {
     const v = value === true
+    if (key === 'hudStyle') {
+      const d = HUD_STYLES.find((x) => x === value)
+      if (!d) return false
+      const ok = applyData({ ...data, settings: { ...data.settings, hudStyle: d } })
+      hudOpen = false
+      sizeHud()
+      placeHud()
+      return ok
+    }
     if (key === 'hudDensity') {
       const d = HUD_DENSITIES.find((x) => x === value)
       if (!d) return false
