@@ -15,7 +15,7 @@ export function Hud() {
   const stats = s ? computeStats(s.matches) : null
   const rk = s ? rankOf(s) : null
   return (
-    <div className="hudwin">
+    <div className={'hudwin ' + (st?.settings.hudDensity ?? 'standard')}>
       <div className="hudbar"><b>KICKOFF</b><button aria-label="Fermer le mini-HUD" title="Fermer" onClick={() => void k.toggleHud()}>✕</button></div>
       <div className="hudbody" role="button" tabIndex={0} title={open ? 'Replier' : 'Voir le détail'} onClick={toggle} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') toggle() }}>
         {!s || !stats ? (

@@ -6,7 +6,7 @@ import { computeStats, computeStatsByMode, periodStart } from '../core/stats'
 import { MatchTracker } from '../core/tracker'
 import { addSeason, closeSeason, parseDay, removeSeason, reopenSeason } from '../core/seasons'
 import { createTeam, deleteTeam, teamAvailable, teamGroup } from '../core/teams'
-import { addProfile, clearAll, clearHistory, compactSeason, dataSummary, ensureMain, removeProfile, renameProfile, selectProfile, setMainProfile, setProfileHidden, setProfileMmr, startOnMain, withSession } from '../core/profiles'
+import { addProfile, clearAll, clearHistory, compactSeason, dataSummary, ensureMain, removeProfile, renameProfile, selectProfile, setMainProfile, setProfileHidden, setProfileMmr, startOnMain, withSession, HUD_DENSITIES, type HudDensity } from '../core/profiles'
 import type { Session } from '../core/types'
 import type { AppState } from '../shared'
 import { backup, eraseBackups, exportTo, load, readBackup, save, type Data } from './store'
@@ -31,18 +31,23 @@ let openAtLogin = false // démarrage avec Windows (état du système, relu au l
 const active = () => data.profiles.find((p) => p.id === data.activeProfileId)
 
 // Mini-HUD : petite fenêtre sans bordure au premier plan ; visible par-dessus le jeu en plein écran fenêtré ou sans bordure seulement.
-const HUD_W = 320, HUD_H = [104, 210] // replié, déplié
+// Taille de la fenêtre selon la densité (largeur, hauteur repliée / dépliée) ; shortcut: valeurs réglées sur la maquette KIC-087, à ajuster à l'usage
+const HUD_SIZE: Record<HudDensity, { w: number; h: [number, number] }> = { compact: { w: 280, h: [88, 176] }, standard: { w: 320, h: [104, 210] }, aere: { w: 360, h: [126, 254] } }
+let hudOpen = false // HUD déplié
+const hudDensity = (): HudDensity => data.settings?.hudDensity ?? 'standard'
+const sizeHud = (): void => { const s = HUD_SIZE[hudDensity()]; hud?.setContentSize(s.w, s.h[hudOpen ? 1 : 0]) }
 const loadPage = (w: BrowserWindow, hash = '') => {
   if (process.env['ELECTRON_RENDERER_URL']) w.loadURL(process.env['ELECTRON_RENDERER_URL'] + hash)
   else w.loadFile(join(__dirname, '../renderer/index.html'), hash ? { hash: hash.slice(1) } : undefined)
 }
 function openHud(): void {
   const h = new BrowserWindow({
-    width: HUD_W, height: HUD_H[0], x: 24, y: 24, useContentSize: true, title: 'Kickoff HUD',
+    width: HUD_SIZE[hudDensity()].w, height: HUD_SIZE[hudDensity()].h[0], x: 24, y: 24, useContentSize: true, title: 'Kickoff HUD',
     frame: false, resizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true,
     webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true }
   })
   hud = h
+  hudOpen = false
   h.setAlwaysOnTop(true, 'screen-saver') // au-dessus d'une fenêtre plein écran
   h.on('closed', () => { hud = null })
   loadPage(h, '#hud')
@@ -55,7 +60,7 @@ function state(): AppState {
     profiles: data.profiles.map(({ id, name, hidden, mmr }) => ({ id, name, ...(hidden ? { hidden: true } : {}), ...(mmr ? { mmr } : {}) })),
     activeProfileId: data.activeProfileId,
     mainProfileId: data.mainProfileId ?? '',
-    settings: { autoHud: data.settings?.autoHud === true, openAtLogin },
+    settings: { autoHud: data.settings?.autoHud === true, hudDensity: hudDensity(), openAtLogin },
     playerName: active()?.name ?? '',
     connected,
     autoMmr: autoMmrStatus,
@@ -266,6 +271,13 @@ app.whenReady().then(() => {
   ipcMain.handle('profile:mmr', (_e, id: unknown, mode: unknown, mmr: unknown) => applyData(setProfileMmr(data, String(id), mode, mmr, Date.now())))
   ipcMain.handle('setting:set', (_e, key: unknown, value: unknown) => {
     const v = value === true
+    if (key === 'hudDensity') {
+      const d = HUD_DENSITIES.find((x) => x === value)
+      if (!d) return false
+      const ok = applyData({ ...data, settings: { ...data.settings, hudDensity: d } })
+      sizeHud()
+      return ok
+    }
     if (key === 'autoHud') return applyData({ ...data, settings: { ...data.settings, autoHud: v } })
     if (key === 'openAtLogin' && app.isPackaged) { // jamais depuis le développement : cela enregistrerait electron.exe au démarrage de Windows
       app.setLoginItemSettings({ openAtLogin: v })
@@ -364,7 +376,7 @@ app.whenReady().then(() => {
     openHud()
     return true
   })
-  ipcMain.handle('hud:size', (_e, expanded: unknown) => { hud?.setContentSize(HUD_W, HUD_H[expanded === true ? 1 : 0]) })
+  ipcMain.handle('hud:size', (_e, expanded: unknown) => { hudOpen = expanded === true; sizeHud() })
 
   Menu.setApplicationMenu(null) // pas de barre de menu (Fichier, Édition…) ; shortcut: les raccourcis des outils de dev disparaissent aussi
   win = new BrowserWindow({
