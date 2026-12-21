@@ -19,13 +19,17 @@ export interface Profile {
 export const HUD_DENSITIES = ['compact', 'standard', 'aere'] as const
 export type HudDensity = (typeof HUD_DENSITIES)[number]
 
+/** Style du mini-HUD : la cartouche (défaut) ou l'un des designs sans fond de KIC-088. */
+export const HUD_STYLES = ['carte', 'texte', 'ticker', 'anneau', 'barre', 'pastille', 'rail', 'evenement'] as const
+export type HudStyle = (typeof HUD_STYLES)[number]
+
 export interface Data {
   profiles: Profile[]
   activeProfileId: string // '' si aucun profil
   seasons: Season[] // communes à tous les profils
   teams?: Team[] // équipes enregistrées (joueurs fixes), communes à tous les profils ; absent = aucune
   mainProfileId?: string // profil principal : suivi à chaque lancement, toujours affiché ; absent = pas encore désigné (voir ensureMain)
-  settings?: { autoHud?: boolean; hudDensity?: HudDensity } // réglages de l'application (le démarrage avec Windows dépend du système, pas du fichier)
+  settings?: { autoHud?: boolean; hudDensity?: HudDensity; hudStyle?: HudStyle } // réglages de l'application (le démarrage avec Windows dépend du système, pas du fichier)
 }
 
 const NUM = ['matches', 'wins', 'goals', 'assists', 'shots', 'saves', 'score', 'playlist'] as const
@@ -79,9 +83,10 @@ export function migrate(raw: unknown, newId: () => string): Data {
     const active = profiles.some((p) => p.id === r.activeProfileId) ? (r.activeProfileId as string) : (profiles[0]?.id ?? '')
     const teams = cleanTeams(r.teams)
     const main = profiles.some((p) => p.id === r.mainProfileId) ? { mainProfileId: r.mainProfileId as string } : {}
-    const rs = r.settings as { autoHud?: unknown; hudDensity?: unknown } | null
+    const rs = r.settings as { autoHud?: unknown; hudDensity?: unknown; hudStyle?: unknown } | null
     const hudDensity = HUD_DENSITIES.find((d) => d === rs?.hudDensity) // valeur inconnue : défaut (standard)
-    const kept = { ...(rs?.autoHud === true ? { autoHud: true } : {}), ...(hudDensity ? { hudDensity } : {}) }
+    const hudStyle = HUD_STYLES.find((d) => d === rs?.hudStyle)
+    const kept = { ...(rs?.autoHud === true ? { autoHud: true } : {}), ...(hudDensity ? { hudDensity } : {}), ...(hudStyle ? { hudStyle } : {}) }
     const settings = Object.keys(kept).length ? { settings: kept } : {}
     return { profiles, activeProfileId: active, seasons, ...(teams.length ? { teams } : {}), ...main, ...settings }
   }

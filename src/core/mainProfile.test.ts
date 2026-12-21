@@ -63,6 +63,11 @@ describe('lecture du fichier', () => {
     expect(migrate({ ...base, settings: { hudDensity: 'aere' } }, () => 'n').settings).toEqual({ hudDensity: 'aere' })
     expect(migrate({ ...base, settings: { autoHud: true, hudDensity: 'geant' } }, () => 'n').settings).toEqual({ autoHud: true })
   })
+  it('conserve un style de mini-HUD valide et ignore une valeur inconnue', () => {
+    const base = { profiles: [{ id: 'a', name: 'A' }], activeProfileId: 'a' }
+    expect(migrate({ ...base, settings: { hudStyle: 'rail' } }, () => 'n').settings).toEqual({ hudStyle: 'rail' })
+    expect(migrate({ ...base, settings: { hudStyle: 'cube' } }, () => 'n')).not.toHaveProperty('settings')
+  })
   it("ignore un principal inconnu et n'ajoute rien quand les champs sont absents", () => {
     const m = migrate({ profiles: [{ id: 'a', name: 'A' }], activeProfileId: 'a', mainProfileId: 'zzz', settings: { autoHud: 'oui' } }, () => 'n')
     expect(m).not.toHaveProperty('mainProfileId')

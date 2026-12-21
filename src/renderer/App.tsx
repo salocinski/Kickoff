@@ -779,7 +779,13 @@ function SettingsView({ st }: { st: AppState }) {
           <Switch on={st.settings.autoHud} label="Ouvrir le mini-HUD au début d'une session" onChange={(v) => void k.setSetting('autoHud', v)} />
         </div>
         <div className="strow">
-          <div className="stgrow"><b>Densité du mini-HUD</b><small>Espacement interne et taille de la fenêtre. Appliqué tout de suite au mini-HUD ouvert.</small></div>
+          <div className="stgrow"><b>Style du mini-HUD</b><small>Cartouche ou design sans fond. Appliqué tout de suite au mini-HUD ouvert. « Événement » n'apparaît que 10 s après chaque nouveau MMR.</small></div>
+          <div className="pills" role="group" aria-label="Style du mini-HUD" style={{ margin: 0, flexWrap: 'wrap' }}>
+            {(['carte', 'texte', 'ticker', 'anneau', 'barre', 'pastille', 'rail', 'evenement'] as const).map((d) => <button key={d} className={st.settings.hudStyle === d ? 'pill on' : 'pill'} aria-pressed={st.settings.hudStyle === d} onClick={() => void k.setSetting('hudStyle', d)}>{{ carte: 'Cartouche', texte: 'Texte nu', ticker: 'Ticker', anneau: 'Anneau', barre: 'Barre', pastille: 'Pastille', rail: 'Rail', evenement: 'Événement' }[d]}</button>)}
+          </div>
+        </div>
+        <div className="strow">
+          <div className="stgrow"><b>Densité du mini-HUD</b><small>Espacement interne et taille de la fenêtre de la cartouche. Appliqué tout de suite au mini-HUD ouvert.</small></div>
           <div className="pills" role="group" aria-label="Densité du mini-HUD" style={{ margin: 0 }}>
             {(['compact', 'standard', 'aere'] as const).map((d) => <button key={d} className={st.settings.hudDensity === d ? 'pill on' : 'pill'} aria-pressed={st.settings.hudDensity === d} onClick={() => void k.setSetting('hudDensity', d)}>{{ compact: 'Compact', standard: 'Standard', aere: 'Aéré' }[d]}</button>)}
           </div>
