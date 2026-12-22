@@ -63,6 +63,11 @@ describe('lecture du fichier', () => {
     expect(migrate({ ...base, settings: { hudDensity: 'aere' } }, () => 'n').settings).toEqual({ hudDensity: 'aere' })
     expect(migrate({ ...base, settings: { autoHud: true, hudDensity: 'geant' } }, () => 'n').settings).toEqual({ autoHud: true })
   })
+  it("conserve l'emplacement du mini-HUD et ignore une position invalide", () => {
+    const base = { profiles: [{ id: 'a', name: 'A' }], activeProfileId: 'a' }
+    expect(migrate({ ...base, settings: { hudPos: { x: 10, y: 20 } } }, () => 'n').settings).toEqual({ hudPos: { x: 10, y: 20 } })
+    expect(migrate({ ...base, settings: { hudPos: { x: 'a', y: 20 } } }, () => 'n')).not.toHaveProperty('settings')
+  })
   it('conserve un style de mini-HUD valide et ignore une valeur inconnue', () => {
     const base = { profiles: [{ id: 'a', name: 'A' }], activeProfileId: 'a' }
     expect(migrate({ ...base, settings: { hudStyle: 'rail' } }, () => 'n').settings).toEqual({ hudStyle: 'rail' })

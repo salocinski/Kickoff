@@ -51,7 +51,9 @@ const sizeHud = (): void => { if (hud) { const s = hudSize(); hud.setContentSize
 function placeHud(): void {
   if (!hud) return
   const a = screen.getPrimaryDisplay().workArea, s = hudSize(), st = hudStyle()
-  hud.setPosition(st === 'ticker' ? Math.round(a.x + (a.width - s.w) / 2) : st === 'rail' ? a.x + a.width - s.w - 14 : a.x + 24, st === 'rail' ? a.y + 10 : st === 'ticker' ? a.y : a.y + 24)
+  const sp = data.settings?.hudPos // emplacement mémorisé, s'il est encore dans un écran branché
+  if (sp && screen.getAllDisplays().some(({ workArea: w }) => sp.x >= w.x && sp.x < w.x + w.width - 40 && sp.y >= w.y && sp.y < w.y + w.height - 20)) hud.setPosition(sp.x, sp.y)
+  else hud.setPosition(st === 'ticker' ? Math.round(a.x + (a.width - s.w) / 2) : st === 'rail' ? a.x + a.width - s.w - 14 : a.x + 24, st === 'rail' ? a.y + 10 : st === 'ticker' ? a.y : a.y + 24)
   hud.setIgnoreMouseEvents(st === 'evenement')
 }
 const loadPage = (w: BrowserWindow, hash = '') => {
@@ -69,6 +71,7 @@ function openHud(): void {
   placeHud()
   h.setAlwaysOnTop(true, 'screen-saver') // au-dessus d'une fenêtre plein écran
   h.on('closed', () => { hud = null })
+  h.on('moved', () => { const [x, y] = h.getPosition(); data = { ...data, settings: { ...data.settings, hudPos: { x, y } } }; save(data) })
   loadPage(h, '#hud')
 }
 
@@ -400,9 +403,11 @@ app.whenReady().then(() => {
   })
 
   ipcMain.handle('hud:toggle', () => {
-    if (hud) { hud.close(); return false }
-    openHud()
-    return true
+    const open = !hud
+    if (hud) hud.close()
+    else openHud()
+    applyData({ ...data, settings: { ...data.settings, autoHud: open } }) // choix de l'utilisateur mémorisé : il rouvre le HUD au prochain démarrage de session
+    return open
   })
   ipcMain.handle('hud:size', (_e, expanded: unknown) => { hudOpen = expanded === true; sizeHud() })
 
