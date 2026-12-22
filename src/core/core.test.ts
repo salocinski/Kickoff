@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeStats, computeStatsByMode, goalDiff, inPeriod, periodStart } from './stats'
+import { computeStats, computeStatsByMode, goalDiff, goalsAgainstAvg, inPeriod, periodStart } from './stats'
 import { MatchTracker } from './tracker'
 import { recentTeams } from './group'
 import type { MatchRecord, Session } from './types'
@@ -71,6 +71,13 @@ const ended = (guid: string, winner: number, asString = false) => {
   const d = { MatchGuid: guid, WinnerTeamNum: winner }
   return JSON.stringify({ Event: 'MatchEnded', Data: asString ? JSON.stringify(d) : d })
 }
+
+describe('goalsAgainstAvg', () => {
+  it('buts encaissés par match, matchs sans score ignorés ; null sans score', () => {
+    expect(goalsAgainstAvg([rec({ goalsFor: 3, goalsAgainst: 1 }), rec({ goalsFor: 0, goalsAgainst: 2 }), rec({})])).toEqual({ avg: 1.5, n: 2 })
+    expect(goalsAgainstAvg([rec({})])).toBeNull()
+  })
+})
 
 describe('goalDiff', () => {
   it('moyenne (pour − contre) sur les matchs avec score ; null sans score', () => {
