@@ -12,7 +12,7 @@ import { compareRows, currentAndPrevious } from '../core/compare'
 import { records } from '../core/records'
 import { retrospective } from '../core/retro'
 import { bestDay, byWeekday, MIN_MATCHES } from '../core/weekday'
-import { computeStats, computeStatsByMode, goalDiff, inPeriod, type ModeAgg, type Period } from '../core/stats'
+import { computeStats, computeStatsByMode, goalDiff, goalsAgainstAvg, inPeriod, type ModeAgg, type Period } from '../core/stats'
 import { activeSeason, currentSeason, inSeason, seasonRange, sortSeasons, type Season } from '../core/seasons'
 
 const COLORS = ['#1873ff', '#ff8a1f', '#7c3aed', '#10b981', '#ec4899', '#eab308']
@@ -358,6 +358,7 @@ function GlobalCartouche({ title, stats, matches, perso, onRefresh }: { title: s
 /** Carte de session : résultats de la session et un rang par joueur (MMR, variation, prochain rang). */
 function SessionCard({ s, me }: { s: Session; me: string }) {
   const stats = computeStats(s.matches)
+  const against = s.group ? goalsAgainstAvg(s.matches) : null
   const mode = sessionRankModes(s)[0]
   const players = [['', me] as const, ...(s.group?.mates ?? []).map((m) => [m, m] as const)].slice(0, mode ? TEAM_SIZE[mode] : 1)
   return (
@@ -365,6 +366,7 @@ function SessionCard({ s, me }: { s: Session; me: string }) {
       <h4>Session · {stats.matches} match{stats.matches > 1 ? 's' : ''}</h4>
       <div className="bigline">{pct(stats.winRate)} <i>{stats.wins} V / {stats.losses} D</i></div>
       <small>{s.playlist ? playlistName(s.playlist) : 'Tous les modes'}</small>
+      {against && <small title={`Sur ${against.n} match(s) avec score`}> · <b>{f1(against.avg)}</b> buts contre / match</small>}
       <div className="rk2">
         {players.map(([id, label]) => {
           const x = mode ? mmrSummary(s.mmr, id).find((m) => m.mode === mode) : undefined
