@@ -13,7 +13,7 @@ import { backup, eraseBackups, exportTo, load, readBackup, save, type Data } fro
 import { configureGame, findGameDir, gameStatus, type GameStatus } from './gameConfig'
 import { addMmrPoint, TEAM_SIZE, type RankMode } from '../core/ranks'
 import { lastMmr, parseRow, planMmr, rankModeOf, rowOf, seedMmr, type Roster } from '../core/scoreboard'
-import { closeOcr, openOcr, readImage, readScoreboard } from './scoreboardOcr'
+import { closeOcr, gameWindow, openOcr, readImage, readScoreboard } from './scoreboardOcr'
 import { closeStreams, openStream, type GameStream } from './streamCapture'
 import { hideToast, showToast } from './toast'
 
@@ -171,7 +171,8 @@ function stopSession(): void {
 }
 
 // MMR automatique : à la fin d'un match, lit le MMR de chaque joueur suivi sur le tableau des scores (image + OCR).
-// L'image vient d'un flux vidéo sur la fenêtre du jeu ; la capture de fenêtre, bien plus lente, sert de secours.
+// L'image vient d'un flux vidéo de l'écran du jeu (sans le liseré jaune de la capture de fenêtre), découpé à la fenêtre du jeu ;
+// jeu en arrière-plan ou flux indisponible : capture de fenêtre, bien plus lente.
 // Le tableau apparaît quelques secondes après la fin : plusieurs essais ; une nouvelle fin de match annule la lecture en cours.
 // shortcut: fenêtre 16:9 seulement (zones calibrées) ; l'écriture est automatique, la correction passe par la saisie manuelle du MMR.
 const saveFail = (png: Buffer): void => { try { writeFileSync(join(app.getPath('userData'), 'mmr-dernier-echec.png'), png) } catch { /* diagnostic seulement */ } }
@@ -206,7 +207,7 @@ async function autoMmr(r: Roster): Promise<void> {
   showToast(syncTitle, [], 50) // filet : la lecture s'arrête au plus tard à 45 s
   // Ouvert pendant l'attente du 1er essai ; indisponible, la capture de fenêtre prend le relais
   const opening = Promise.resolve()
-    .then(() => { const page = join(app.getPath('userData'), 'flux.html'); writeFileSync(page, '<title>flux</title>'); return openStream(page) })
+    .then(() => { const page = join(app.getPath('userData'), 'flux.html'); writeFileSync(page, '<title>flux</title>'); return gameWindow().then((rect) => openStream(page, rect)) })
     .catch((e) => { logMmr('flux indisponible : ' + (e instanceof Error ? e.message.split('\n')[0] : String(e))); return undefined })
   let stream: GameStream | undefined
   let lastFail: Buffer | undefined // écrite une seule fois, à la fin, si la lecture reste incomplète
@@ -216,8 +217,9 @@ async function autoMmr(r: Roster): Promise<void> {
       await new Promise((res) => setTimeout(res, i === 0 ? Math.max(0, t0 + 4000 - Date.now()) : 500))
       if (run !== autoRun || !current) return
       // Après 25 s sans tout lire (image noire ou figée ?), un essai sur deux passe par la capture de fenêtre
-      const viaStream = stream && (Date.now() - t0 < 25000 || i % 2 === 0) ? stream : undefined
-      const read = await (viaStream ? viaStream.grab().then((png) => readImage(png, r.won, size)) : readScoreboard(r.won, size))
+      const game = stream ? await gameWindow().catch(() => undefined) : undefined
+      const viaStream = game?.front && (Date.now() - t0 < 25000 || i % 2 === 0) ? stream : undefined
+      const read = await (viaStream ? viaStream.grab(game!).then((png) => readImage(png, r.won, size)) : readScoreboard(r.won, size))
         .catch((e): { error: string; png?: Buffer } => {
           if (viaStream) { viaStream.close(); stream = undefined }
           return { error: String(e) }
