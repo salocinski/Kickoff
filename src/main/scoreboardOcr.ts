@@ -68,10 +68,16 @@ export async function readScoreboard(won: boolean, rows: number): Promise<{ rows
   const src = all.find((s) => s.name.includes('Rocket League'))
   if (!src) return { error: 'fenêtre « Rocket League » introuvable (fenêtres vues : ' + all.map((s) => s.name).slice(0, 8).join(' | ') + ')' }
   if (src.thumbnail.isEmpty()) return { error: 'capture de la fenêtre vide' }
-  const png = src.thumbnail.toPNG()
+  return readImage(src.thumbnail.toPNG(), won, rows)
+}
+
+/** Lit les lignes de l'équipe sur une image déjà capturée ; `file` distingue les captures lues en parallèle (flux vidéo). */
+export async function readImage(png: Buffer, won: boolean, rows: number, file = 'fenetre.png'): Promise<{ rows: string[]; png: Buffer } | { error: string; png?: Buffer }> {
+  const l = LAYOUT[rows]
+  if (!l) return { error: 'taille d’équipe non gérée : ' + rows }
   try {
     openOcr()
-    const img = join(dir, 'fenetre.png')
+    const img = join(dir, file)
     writeFileSync(img, png)
     const out: unknown = JSON.parse(await ask([img, (won ? l.top : l.bottom) / 1080, l.pitch / 1080, rows].join('|')))
     if (Array.isArray(out) && out.every((x) => typeof x === 'string')) return { rows: out, png }

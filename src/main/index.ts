@@ -12,8 +12,9 @@ import type { AppState } from '../shared'
 import { backup, eraseBackups, exportTo, load, readBackup, save, type Data } from './store'
 import { configureGame, findGameDir, gameStatus, type GameStatus } from './gameConfig'
 import { addMmrPoint, TEAM_SIZE, type RankMode } from '../core/ranks'
-import { lastMmr, parseRow, planMmr, rankModeOf, rowOf, seedMmr, type Roster } from '../core/scoreboard'
-import { closeOcr, openOcr, readScoreboard } from './scoreboardOcr'
+import { lastMmr, parseRow, planMmr, rankModeOf, rowOf, seedMmr, type Roster, type Tracked } from '../core/scoreboard'
+import { closeOcr, openOcr, readImage, readScoreboard } from './scoreboardOcr'
+import { closeStreams, openStream, type GameStream } from './streamCapture'
 import { hideToast, showToast } from './toast'
 
 const STATS_URL = 'ws://localhost:49124' // API Stats officielle de Rocket League : WebPort (49123 = TCP brut)
@@ -175,17 +176,49 @@ function stopSession(): void {
 const saveFail = (png: Buffer): void => { try { writeFileSync(join(app.getPath('userData'), 'mmr-dernier-echec.png'), png) } catch { /* diagnostic seulement */ } }
 let autoRun = 0
 let autoMmrStatus = '' // dernier état de la lecture automatique, affiché dans l'interface
-// Journal de débogage : userData/mmr-auto.log (borné à ~200 Ko) ; dernière capture d'un essai raté : userData/mmr-dernier-echec.png
+// Journal de débogage : userData/mmr-auto.log (borné à ~1 Mo : le flux en observation écrit une ligne par seconde) ; dernière capture d'un essai raté : userData/mmr-dernier-echec.png
 const logMmr = (msg: string): void => {
   try {
     const f = join(app.getPath('userData'), 'mmr-auto.log')
-    if ((statSync(f, { throwIfNoEntry: false })?.size ?? 0) > 200_000) truncateSync(f, 0) // shortcut: purge totale, pas de rotation ; à faire évoluer si l'historique manque
+    if ((statSync(f, { throwIfNoEntry: false })?.size ?? 0) > 1_000_000) truncateSync(f, 0) // shortcut: purge totale, pas de rotation ; à faire évoluer si l'historique manque
     appendFileSync(f, new Date().toISOString() + ' ' + msg + '\n')
   } catch { /* le journal ne doit jamais bloquer la lecture */ }
 }
 // `status` : texte affiché dans l'interface (vide = l'efface) ; sans lui, `msg` va seulement au journal et à la console.
 const say = (msg: string, status?: string): void => { if (status !== undefined) autoMmrStatus = status; console.log('[MMR auto] ' + msg); logMmr(msg); push() }
 const syncStatus = (ok: number, total: number): string => (ok >= total ? 'Synchronisation réussie' : 'Synchronisation en cours (' + ok + '/' + total + ')')
+// Prototype KIC-095, en observation : lit le même tableau par flux vidéo et journalise les durées ; n'écrit jamais le MMR.
+async function probeStream(r: Roster, size: number, todo: Tracked[], stopped: () => boolean): Promise<void> {
+  const t0 = Date.now()
+  const at = (): string => ((Date.now() - t0) / 1000).toFixed(1) + ' s'
+  const done = new Set<string>()
+  let stream: GameStream | undefined
+  try {
+    const page = join(app.getPath('userData'), 'flux.html')
+    writeFileSync(page, '<title>flux</title>')
+    stream = await openStream(page)
+    logMmr('flux : ouvert à ' + at())
+    while (!stopped() && done.size < todo.length) {
+      const t1 = Date.now()
+      const png = await stream.grab()
+      if (stopped()) break // l'OCR est fermée : ne pas la relancer
+      const t2 = Date.now()
+      const read = await readImage(png, r.won, size, 'flux.png')
+      if ('error' in read) logMmr('flux à ' + at() + ' : ' + read.error)
+      else {
+        const plan = planMmr(r, read.rows.map(parseRow), todo.filter((t) => !done.has(t.key)), size)
+        plan.forEach((u) => done.add(u.key))
+        logMmr('flux à ' + at() + ' (image ' + (t2 - t1) + ' ms, OCR ' + (Date.now() - t2) + ' ms) : lu ' + JSON.stringify(read.rows) + ' → plan ' + JSON.stringify(plan))
+      }
+      await new Promise((res) => setTimeout(res, 1000))
+    }
+    logMmr('flux : fermé à ' + at() + ' (' + done.size + '/' + todo.length + ' lus)')
+  } catch (e) {
+    logMmr('flux : ' + (e instanceof Error ? e.message.split('\n')[0] : String(e)))
+  } finally {
+    stream?.close()
+  }
+}
 async function autoMmr(r: Roster): Promise<void> {
   const mode = rankModeOf(r.playlist)
   if (!current) return
@@ -202,6 +235,11 @@ async function autoMmr(r: Roster): Promise<void> {
   say('synchronisation démarrée', syncStatus(0, total))
   const syncTitle = 'Synchronisation en cours · ' + mode
   showToast(syncTitle, [], 50) // filet : la lecture s'arrête au plus tard à 45 s
+  let over = false
+  // Bases figées avant toute mise à jour par la méthode actuelle
+  const watched = [{ name: active()?.name ?? '', key: '' }, ...(current.group?.mates ?? []).map((n) => ({ name: n, key: n }))]
+    .map((t) => ({ ...t, base: lastMmr(current!, active()?.sessions ?? [], mode, t.key, data.profiles.find((p) => p.name.toLowerCase() === t.name.toLowerCase())?.mmr) }))
+  void probeStream(r, size, watched, () => over || run !== autoRun || !current || Date.now() - t0 >= 45000)
   try {
     for (let i = 0; run === autoRun && current && Date.now() - t0 < 45000; i++) {
       await new Promise((res) => setTimeout(res, i === 0 ? 4000 : 300))
@@ -231,6 +269,7 @@ async function autoMmr(r: Roster): Promise<void> {
       if (done.size === tracked.length) return
     }
   } finally {
+    over = true
     if (run === autoRun) { closeOcr(); hideToast(syncTitle) } // une lecture plus récente garde le PowerShell et sa notification
   }
 }
@@ -419,7 +458,7 @@ app.whenReady().then(() => {
     titleBarOverlay: { color: '#00000000', symbolColor: '#ffffff', height: 36 },
     webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true }
   })
-  win.on('closed', () => hud?.close()) // sinon le HUD garderait l'application ouverte
+  win.on('closed', () => { hud?.close(); closeStreams() }) // sinon le HUD ou le flux garderaient l'application ouverte
   loadPage(win)
 })
 
