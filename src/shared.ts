@@ -30,6 +30,7 @@ export interface SessionOptions {
 }
 
 export interface AppState {
+  version: string // version de l'application
   profiles: ProfileInfo[]
   activeProfileId: string // '' si aucun profil
   mainProfileId: string // profil principal : suivi à chaque lancement, toujours affiché ; '' si aucun profil
