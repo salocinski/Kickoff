@@ -744,7 +744,7 @@ function SettingsView({ st }: { st: AppState }) {
   const mainName = st.profiles.find((p) => p.id === st.mainProfileId)?.name
   return (
     <>
-      <header className="top"><h2>Paramètres</h2></header>
+      <header className="top"><h2>Paramètres <small className="muted" style={{ textTransform: 'none' }}>v{st.version}</small></h2></header>
       <section className="glass">
         <h3>Profils</h3>
         <p className="muted">Le profil principal{mainName ? ' (' + mainName + ')' : ''} est suivi à chaque lancement et reste toujours affiché dans la barre latérale.</p>

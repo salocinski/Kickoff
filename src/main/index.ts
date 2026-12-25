@@ -83,6 +83,7 @@ function state(): AppState {
     profiles: data.profiles.map(({ id, name, hidden, mmr }) => ({ id, name, ...(hidden ? { hidden: true } : {}), ...(mmr ? { mmr } : {}) })),
     activeProfileId: data.activeProfileId,
     mainProfileId: data.mainProfileId ?? '',
+    version: app.getVersion(),
     settings: { autoHud: data.settings?.autoHud === true, hudDensity: hudDensity(), hudStyle: hudStyle(), openAtLogin },
     playerName: active()?.name ?? '',
     connected,
