@@ -12,8 +12,8 @@ import type { AppState } from '../shared'
 import { backup, eraseBackups, exportTo, load, readBackup, save, type Data } from './store'
 import { configureGame, findGameDir, gameStatus, type GameStatus } from './gameConfig'
 import { addMmrPoint, TEAM_SIZE, type RankMode } from '../core/ranks'
-import { lastMmr, parseRow, planMmr, rankModeOf, rowOf, seedMmr, type Roster, type Tracked } from '../core/scoreboard'
-import { closeOcr, openOcr, readImage, readScoreboard } from './scoreboardOcr'
+import { lastMmr, parseRow, planMmr, rankModeOf, rowOf, seedMmr, type Roster } from '../core/scoreboard'
+import { closeOcr, gameWindow, openOcr, readImage, readScoreboard } from './scoreboardOcr'
 import { closeStreams, openStream, type GameStream } from './streamCapture'
 import { hideToast, showToast } from './toast'
 
@@ -170,13 +170,15 @@ function stopSession(): void {
   push()
 }
 
-// MMR automatique : à la fin d'un match, lit la variation de chaque joueur suivi sur le tableau des scores (capture + OCR).
+// MMR automatique : à la fin d'un match, lit le MMR de chaque joueur suivi sur le tableau des scores (image + OCR).
+// L'image vient d'un flux vidéo de l'écran du jeu (sans le liseré jaune de la capture de fenêtre), découpé à la fenêtre du jeu ;
+// jeu en arrière-plan ou flux indisponible : capture de fenêtre, bien plus lente.
 // Le tableau apparaît quelques secondes après la fin : plusieurs essais ; une nouvelle fin de match annule la lecture en cours.
 // shortcut: fenêtre 16:9 seulement (zones calibrées) ; l'écriture est automatique, la correction passe par la saisie manuelle du MMR.
 const saveFail = (png: Buffer): void => { try { writeFileSync(join(app.getPath('userData'), 'mmr-dernier-echec.png'), png) } catch { /* diagnostic seulement */ } }
 let autoRun = 0
 let autoMmrStatus = '' // dernier état de la lecture automatique, affiché dans l'interface
-// Journal de débogage : userData/mmr-auto.log (borné à ~1 Mo : le flux en observation écrit une ligne par seconde) ; dernière capture d'un essai raté : userData/mmr-dernier-echec.png
+// Journal de débogage : userData/mmr-auto.log (borné à ~1 Mo : un essai par seconde) ; dernière capture d'un essai raté : userData/mmr-dernier-echec.png
 const logMmr = (msg: string): void => {
   try {
     const f = join(app.getPath('userData'), 'mmr-auto.log')
@@ -187,38 +189,6 @@ const logMmr = (msg: string): void => {
 // `status` : texte affiché dans l'interface (vide = l'efface) ; sans lui, `msg` va seulement au journal et à la console.
 const say = (msg: string, status?: string): void => { if (status !== undefined) autoMmrStatus = status; console.log('[MMR auto] ' + msg); logMmr(msg); push() }
 const syncStatus = (ok: number, total: number): string => (ok >= total ? 'Synchronisation réussie' : 'Synchronisation en cours (' + ok + '/' + total + ')')
-// Prototype KIC-095, en observation : lit le même tableau par flux vidéo et journalise les durées ; n'écrit jamais le MMR.
-async function probeStream(r: Roster, size: number, todo: Tracked[], stopped: () => boolean): Promise<void> {
-  const t0 = Date.now()
-  const at = (): string => ((Date.now() - t0) / 1000).toFixed(1) + ' s'
-  const done = new Set<string>()
-  let stream: GameStream | undefined
-  try {
-    const page = join(app.getPath('userData'), 'flux.html')
-    writeFileSync(page, '<title>flux</title>')
-    stream = await openStream(page)
-    logMmr('flux : ouvert à ' + at())
-    while (!stopped() && done.size < todo.length) {
-      const t1 = Date.now()
-      const png = await stream.grab()
-      if (stopped()) break // l'OCR est fermée : ne pas la relancer
-      const t2 = Date.now()
-      const read = await readImage(png, r.won, size, 'flux.png')
-      if ('error' in read) logMmr('flux à ' + at() + ' : ' + read.error)
-      else {
-        const plan = planMmr(r, read.rows.map(parseRow), todo.filter((t) => !done.has(t.key)), size)
-        plan.forEach((u) => done.add(u.key))
-        logMmr('flux à ' + at() + ' (image ' + (t2 - t1) + ' ms, OCR ' + (Date.now() - t2) + ' ms) : lu ' + JSON.stringify(read.rows) + ' → plan ' + JSON.stringify(plan))
-      }
-      await new Promise((res) => setTimeout(res, 1000))
-    }
-    logMmr('flux : fermé à ' + at() + ' (' + done.size + '/' + todo.length + ' lus)')
-  } catch (e) {
-    logMmr('flux : ' + (e instanceof Error ? e.message.split('\n')[0] : String(e)))
-  } finally {
-    stream?.close()
-  }
-}
 async function autoMmr(r: Roster): Promise<void> {
   const mode = rankModeOf(r.playlist)
   if (!current) return
@@ -229,30 +199,39 @@ async function autoMmr(r: Roster): Promise<void> {
   const t0 = Date.now()
   const lines: string[] = [] // MMR déjà lus, cumulés sur tous les essais
   logMmr('fin de match ' + r.id + ' · ' + mode + ' · ' + (r.won ? 'victoire' : 'défaite') + ' · joueurs ' + JSON.stringify(r.players))
-  // Essais en série (l'attente suit la fin de la lecture précédente : jamais deux OCR en parallèle), 0,3 s entre chaque, PowerShell d'OCR ouvert une fois (dès la détection) et fermé en fin de lecture ; arrêt dès que tout est lu ou après 45 s.
+  // Essais en série (l'attente suit la fin de la lecture précédente : jamais deux OCR en parallèle), 0,5 s entre chaque, PowerShell d'OCR ouvert une fois (dès la détection) et fermé en fin de lecture ; arrêt dès que tout est lu ou après 45 s.
   openOcr() // chargé pendant l'attente du 1er essai
   const total = 1 + (current.group?.mates.length ?? 0)
   say('synchronisation démarrée', syncStatus(0, total))
   const syncTitle = 'Synchronisation en cours · ' + mode
   showToast(syncTitle, [], 50) // filet : la lecture s'arrête au plus tard à 45 s
-  let over = false
-  // Bases figées avant toute mise à jour par la méthode actuelle
-  const watched = [{ name: active()?.name ?? '', key: '' }, ...(current.group?.mates ?? []).map((n) => ({ name: n, key: n }))]
-    .map((t) => ({ ...t, base: lastMmr(current!, active()?.sessions ?? [], mode, t.key, data.profiles.find((p) => p.name.toLowerCase() === t.name.toLowerCase())?.mmr) }))
-  void probeStream(r, size, watched, () => over || run !== autoRun || !current || Date.now() - t0 >= 45000)
+  // Ouvert pendant l'attente du 1er essai ; indisponible, la capture de fenêtre prend le relais
+  const opening = Promise.resolve()
+    .then(() => { const page = join(app.getPath('userData'), 'flux.html'); writeFileSync(page, '<title>flux</title>'); return gameWindow().then((rect) => openStream(page, rect)) })
+    .catch((e) => { logMmr('flux indisponible : ' + (e instanceof Error ? e.message.split('\n')[0] : String(e))); return undefined })
+  let stream: GameStream | undefined
+  let lastFail: Buffer | undefined // écrite une seule fois, à la fin, si la lecture reste incomplète
   try {
+    stream = await opening
     for (let i = 0; run === autoRun && current && Date.now() - t0 < 45000; i++) {
-      await new Promise((res) => setTimeout(res, i === 0 ? 4000 : 300))
+      await new Promise((res) => setTimeout(res, i === 0 ? Math.max(0, t0 + 4000 - Date.now()) : 500))
       if (run !== autoRun || !current) return
-      const read = await readScoreboard(r.won, size).catch((e): { error: string; png?: Buffer } => ({ error: String(e) }))
-      if ('error' in read) { say('essai ' + (i + 1) + ' : ' + read.error); if (read.png) saveFail(read.png); continue }
+      // Après 25 s sans tout lire (image noire ou figée ?), un essai sur deux passe par la capture de fenêtre
+      const game = stream ? await gameWindow().catch(() => undefined) : undefined
+      const viaStream = game?.front && (Date.now() - t0 < 25000 || i % 2 === 0) ? stream : undefined
+      const read = await (viaStream ? viaStream.grab(game!).then((png) => readImage(png, r.won, size)) : readScoreboard(r.won, size))
+        .catch((e): { error: string; png?: Buffer } => {
+          if (viaStream) { viaStream.close(); stream = undefined }
+          return { error: String(e) }
+        })
+      if ('error' in read) { say('essai ' + (i + 1) + ' : ' + read.error); lastFail = read.png ?? lastFail; continue }
       const rows = read.rows
       const past = active()?.sessions ?? []
       const tracked = [{ name: active()?.name ?? '', key: '' }, ...(current.group?.mates ?? []).map((n) => ({ name: n, key: n }))]
       const todo = tracked.filter((t) => !done.has(t.key)).map((t) => ({ ...t, base: lastMmr(current!, past, mode, t.key, data.profiles.find((p) => p.name.toLowerCase() === t.name.toLowerCase())?.mmr) }))
       const plan = planMmr(r, rows.map(parseRow), todo, size)
-      logMmr('essai ' + (i + 1) + ' : lu ' + JSON.stringify(rows) + ' → plan ' + JSON.stringify(plan))
-      if (!plan.length && read.png) saveFail(read.png)
+      logMmr('essai ' + (i + 1) + (viaStream ? ' (flux)' : ' (capture)') + ' : lu ' + JSON.stringify(rows) + ' → plan ' + JSON.stringify(plan))
+      if (!plan.length) lastFail = read.png
       if (!plan.length) say('essai ' + (i + 1) + ' : rien d’exploitable — lu ' + JSON.stringify(rows) + ' ; ' + (r.won ? 'victoire' : 'défaite') + ' ; lignes ' + todo.map((t) => t.name + '=' + (rowOf(r, t.name, size) ?? 'introuvable')).join(', '))
       let any = false
       for (const u of plan) {
@@ -269,7 +248,8 @@ async function autoMmr(r: Roster): Promise<void> {
       if (done.size === tracked.length) return
     }
   } finally {
-    over = true
+    stream?.close()
+    if (lastFail && done.size < total) saveFail(lastFail)
     if (run === autoRun) { closeOcr(); hideToast(syncTitle) } // une lecture plus récente garde le PowerShell et sa notification
   }
 }
