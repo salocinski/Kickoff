@@ -167,6 +167,7 @@ function stopSession(): void {
   ws?.close()
   if (s.matches.length || s.mmr?.some((p) => !seeded.has(p))) data = withSession(data, data.activeProfileId, { ...s, endedAt: Date.now() }) // session vide non conservée
   save(data)
+  hud?.close() // le choix autoHud est conservé : le HUD se rouvre à la prochaine session
   push()
 }
 
