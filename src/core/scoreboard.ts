@@ -4,8 +4,8 @@ import type { MmrPoint, Session } from './types'
 /** Joueur d'un match terminé (API Stats) : sert à retrouver sa ligne dans le tableau des scores. */
 export interface RosterPlayer { name: string; team: number; score: number }
 export interface Roster { id: string; won: boolean; playlist: number; team: number; players: RosterPlayer[] }
-/** Une ligne lue à l'écran : variation (+x / -x) et MMR total, null si illisible. */
-export interface RowRead { delta: number | null; mmr: number | null }
+/** Une ligne lue à l'écran : variation (+x / -x) et MMR total, null si illisible ; `totals` : tous les nombres qui peuvent être ce total. */
+export interface RowRead { delta: number | null; mmr: number | null; totals: number[] }
 
 const MAX_DELTA = 60 // au-delà, c'est une erreur de lecture (ex. « --49 » lu pour « +9 »)
 
@@ -14,8 +14,8 @@ export function parseRow(text: string): RowRead {
   const d = /(?<![+\-−–])([+\-−–])\s*(\d{1,2})(?!\d)/.exec(text)
   const delta = d ? (d[1] === '+' ? 1 : -1) * Number(d[2]) : null
   const rest = d ? text.slice(0, d.index) + ' ' + text.slice(d.index + d[0].length) : text
-  const m = /(?<!\d)(\d{3,4})(?!\d)/.exec(rest)
-  return { delta: delta !== null && Math.abs(delta) <= MAX_DELTA ? delta : null, mmr: m ? Number(m[1]) : null }
+  const totals = (rest.match(/(?<!\d)\d{3,4}(?!\d)/g) ?? []).map(Number)
+  return { delta: delta !== null && Math.abs(delta) <= MAX_DELTA ? delta : null, mmr: totals[0] ?? null, totals }
 }
 
 /** Dernier MMR connu d'un joueur dans un mode : le plus récent parmi la session en cours, les sessions passées et le MMR de départ du profil (`base`). */
@@ -44,16 +44,36 @@ export function rowOf(r: Roster, name: string, size: number): number | null {
 export interface Tracked { name: string; key: string; base?: number } // key : '' = profil suivi, sinon pseudo du coéquipier
 export interface MmrUpdate { key: string; mmr: number }
 
-/** Nouveau MMR de chaque joueur suivi lisible : le total lu à l'écran s'il l'est (la base saisie peut être périmée), sinon dernier MMR connu + variation lue.
- *  Rien n'est proposé si le signe contredit le résultat, ou sans total lu ni base. */
+const MAX_SHIFT = 30 // écart maximal attendu entre deux MMR successifs d'un joueur
+const signOk = (delta: number, won: boolean): boolean => delta !== 0 && (delta > 0) === won
+
+/** MMR d'un joueur dont la ligne est connue. D'abord le seul total voisin de la base dans le sens du résultat (la variation peut être illisible),
+ *  sinon (base périmée ou absente) la variation lue, avec le total lu ou base + variation. */
+function fromRow(row: RowRead, base: number | undefined, won: boolean): number | undefined {
+  if (row.delta !== null && !signOk(row.delta, won)) return undefined
+  if (base !== undefined) {
+    const near = [...new Set(row.totals.filter((v) => v !== base && Math.abs(v - base) <= MAX_SHIFT && (v > base) === won))]
+    if (near.length === 1) return near[0]
+  }
+  if (row.delta === null) return undefined
+  return row.mmr ?? (base === undefined ? undefined : base + row.delta)
+}
+
+/** Ligne inconnue (joueur parti, égalité de score) : la seule dont un total vaut base + variation lue. */
+function byBase(rows: RowRead[], base: number, won: boolean): number | undefined {
+  const hits = rows.flatMap((r) => (r.delta !== null && signOk(r.delta, won) && r.totals.includes(base + r.delta) ? [base + r.delta] : []))
+  return hits.length === 1 ? hits[0] : undefined
+}
+
+/** Nouveau MMR de chaque joueur suivi lisible. Rien n'est proposé si le signe contredit le résultat, ou sans total lu ni base. */
 export function planMmr(r: Roster, rows: RowRead[], tracked: Tracked[], size: number): MmrUpdate[] {
   return tracked.flatMap((t) => {
     const i = rowOf(r, t.name, size)
-    const row = i === null ? undefined : rows[i]
-    if (!row || row.delta === null || row.delta === 0 || (row.delta > 0) !== r.won) return []
-    const mmr = row.mmr ?? (t.base === undefined ? undefined : t.base + row.delta)
-    if (mmr === undefined || mmr < 0 || mmr > 3000) return []
-    return [{ key: t.key, mmr }]
+    const present = r.players.some((p) => p.team === r.team && p.name.toLowerCase() === t.name.toLowerCase())
+    const mmr = i !== null
+      ? rows[i] && fromRow(rows[i], t.base, r.won)
+      : present && t.base !== undefined ? byBase(rows, t.base, r.won) : undefined
+    return mmr === undefined || mmr < 0 || mmr > 3000 ? [] : [{ key: t.key, mmr }]
   })
 }
 

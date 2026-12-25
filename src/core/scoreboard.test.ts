@@ -5,19 +5,19 @@ import type { Session } from './types'
 // Textes d'OCR réels relevés sur des captures de fin de match (écran 1920x1080)
 describe('parseRow', () => {
   it('lit variation et total', () => {
-    expect(parseRow('+15 921.i.')).toEqual({ delta: 15, mmr: 921 })
-    expect(parseRow('+10 910 .W')).toEqual({ delta: 10, mmr: 910 })
-    expect(parseRow('878 .i.\r\n-12')).toEqual({ delta: -12, mmr: 878 })
+    expect(parseRow('+15 921.i.')).toMatchObject({ delta: 15, mmr: 921 })
+    expect(parseRow('+10 910 .W')).toMatchObject({ delta: 10, mmr: 910 })
+    expect(parseRow('878 .i.\r\n-12')).toMatchObject({ delta: -12, mmr: 878 })
   })
   it('variation seule, ou bruit avant elle', () => {
-    expect(parseRow('9��.i-\r\n-10')).toEqual({ delta: -10, mmr: null })
-    expect(parseRow('-10')).toEqual({ delta: -10, mmr: null })
+    expect(parseRow('9��.i-\r\n-10')).toMatchObject({ delta: -10, mmr: null })
+    expect(parseRow('-10')).toMatchObject({ delta: -10, mmr: null })
   })
   it('illisible ou aberrant : null', () => {
-    expect(parseRow('-S 906 Bi-')).toEqual({ delta: null, mmr: 906 })
-    expect(parseRow('--49 912.i.')).toEqual({ delta: null, mmr: 912 })
-    expect(parseRow('')).toEqual({ delta: null, mmr: null })
-    expect(parseRow('+9 908')).toEqual({ delta: 9, mmr: 908 }) // deux zones OCR concaténées (KIC-073)
+    expect(parseRow('-S 906 Bi-')).toMatchObject({ delta: null, mmr: 906 })
+    expect(parseRow('--49 912.i.')).toMatchObject({ delta: null, mmr: 912 })
+    expect(parseRow('')).toMatchObject({ delta: null, mmr: null })
+    expect(parseRow('+9 908')).toMatchObject({ delta: 9, mmr: 908 }) // deux zones OCR concaténées (KIC-073)
   })
 })
 
@@ -54,13 +54,30 @@ describe('planMmr', () => {
   })
   it('contrôles : signe contraire au résultat, ligne ambiguë', () => {
     expect(planMmr(loss, rowsWin, [{ name: 'Salocinski', key: '', base: 910 }], 2)).toEqual([])
-    expect(planMmr({ ...win, players: win.players.slice(1) }, rowsWin, [{ name: 'Mate', key: 'Mate', base: 906 }], 2)).toEqual([])
+    expect(planMmr({ ...win, players: win.players.slice(1) }, rowsWin, [{ name: 'Mate', key: 'Mate', base: 700 }], 2)).toEqual([])
   })
 })
 
 describe('planMmr : base périmée', () => {
   it('le total lu prime sur base + variation', () => {
     expect(planMmr(win, [parseRow('+15 921.i.'), parseRow('+10 910 .W')], [{ name: 'Salocinski', key: '', base: 850 }], 2)).toEqual([{ key: '', mmr: 910 }])
+  })
+})
+
+describe('planMmr : total voisin de la base', () => {
+  const me = (base?: number) => [{ name: 'Salocinski', key: '', base }]
+  it('sans variation lisible, le total dans base ± 30 et dans le bon sens suffit', () => {
+    expect(planMmr(win, [parseRow('921'), parseRow('910 ')], me(900), 2)).toEqual([{ key: '', mmr: 910 }])
+    expect(planMmr(win, [parseRow(''), parseRow('+13 7251 +13 725')], me(712), 2)).toEqual([{ key: '', mmr: 725 }])
+  })
+  it('rien sans variation si le total égale la base, va dans le mauvais sens, sort de la marge ou est ambigu', () => {
+    for (const text of ['900', '890', '950', '905 910']) expect(planMmr(win, [parseRow(''), parseRow(text)], me(900), 2)).toEqual([])
+  })
+  it('joueur parti : la ligne dont le total vaut base + variation', () => {
+    const left: Roster = { ...loss, players: loss.players.filter((p) => p.name !== 'Mex') }
+    expect(planMmr(left, [parseRow('835 835 -9'), parseRow('822 -9 822')], me(844), 2)).toEqual([{ key: '', mmr: 835 }])
+    expect(planMmr(left, [parseRow('835 -9'), parseRow('835 -9')], me(844), 2)).toEqual([])
+    expect(planMmr(left, [parseRow('835'), parseRow('822')], me(844), 2)).toEqual([])
   })
 })
 
